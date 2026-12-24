@@ -1,0 +1,2107 @@
+<!DOCTYPE html>
+<html lang="ru" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>КАРГО 3.5 — Симулятор реселлера одежды</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+          colors: {
+            bg: '#0e0f13',
+            card: '#16181f',
+            card2: '#1d202a',
+            border: '#282c3a',
+            neon: '#22c55e',
+            amberc: '#f59e0b',
+            danger: '#ef4444',
+            skyc: '#38bdf8',
+            grail: '#c084fc'
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      background-color: #0e0f13;
+      color: #f4f4f5;
+      font-family: 'Inter', system-ui, sans-serif;
+      overflow-x: hidden;
+    }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #0e0f13; }
+    ::-webkit-scrollbar-thumb { background: #2d3242; border-radius: 99px; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    @keyframes slideUp {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes popIn {
+      from { opacity: 0; transform: scale(0.96); }
+      to { opacity: 1; transform: scale(1); }
+    }
+    @keyframes pulseSoft {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.55; }
+    }
+    .animate-slide-up { animation: slideUp 0.2s ease-out forwards; }
+    .animate-pop { animation: popIn 0.18s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+    .animate-pulse-soft { animation: pulseSoft 1.5s ease-in-out infinite; }
+    .btn-press:active { transform: scale(0.97); }
+    .glass {
+      background: rgba(14, 15, 19, 0.92);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+    }
+    .neon-glow { box-shadow: 0 0 22px rgba(34, 197, 94, 0.18); }
+    .grail-glow { box-shadow: 0 0 22px rgba(192, 132, 252, 0.2); }
+    .showroom-neon {
+      box-shadow: 0 0 32px rgba(34, 197, 94, 0.25), inset 0 0 30px rgba(34, 197, 94, 0.08);
+      border-color: rgba(34, 197, 94, 0.65) !important;
+    }
+    .info-btn {
+      width: 20px;
+      height: 20px;
+      border-radius: 9999px;
+      background: #1d202a;
+      border: 1px solid #353b4e;
+      color: #38bdf8;
+      font-size: 11px;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      line-height: 1;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .info-btn:hover {
+      background: rgba(56, 189, 248, 0.18);
+      border-color: #38bdf8;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col pb-24 md:pb-8">
+
+  <!-- ===== ВЕРХНИЙ СТАТУС-БАР ===== -->
+  <header class="sticky top-0 z-40 glass border-b border-border">
+    <div class="max-w-7xl mx-auto px-3 sm:px-4 py-2.5">
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-9 h-9 rounded-xl bg-neon/15 border border-neon/40 flex items-center justify-center shrink-0">
+            <svg class="w-5 h-5 text-neon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/>
+              <line x1="7" y1="7" x2="7.01" y2="7"/>
+            </svg>
+          </div>
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <span class="font-black tracking-tight text-base sm:text-lg leading-none">КАРГО</span>
+              <span class="text-[9px] font-black px-1.5 py-0.5 rounded bg-neon/15 text-neon border border-neon/30">3.5</span>
+              <span id="ui-loc-badge" class="text-[10px] font-bold px-2 py-0.5 rounded-lg bg-card2 border border-border text-skyc truncate">🏠 Балкон дома</span>
+              <span id="ui-career-badge" class="text-[10px] font-bold px-2 py-0.5 rounded-lg bg-grail/15 border border-grail/30 text-grail hidden sm:inline">Новичок</span>
+            </div>
+            <div class="text-[10px] text-zinc-400 mt-0.5 flex items-center gap-2 flex-wrap">
+              <span id="ui-day-season">День 1 · 🍂 Осень</span>
+              <span id="ui-event-short" class="text-amberc truncate max-w-[170px] sm:max-w-[330px]">Спокойный рынок</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <div class="text-right mr-1">
+            <div id="ui-balance" class="font-extrabold text-sm sm:text-lg text-white leading-none tabular-nums">15 000 ₽</div>
+            <div class="text-[10px] text-zinc-400 mt-0.5 tabular-nums">Оборот: <span id="ui-turnover" class="text-zinc-200 font-semibold">0 ₽</span></div>
+          </div>
+          <button data-action="open-flex" class="px-2.5 py-2 rounded-xl bg-grail/15 border border-grail/40 hover:bg-grail/25 text-grail text-[11px] font-bold transition btn-press flex items-center gap-1">
+            <span>🃏</span><span class="hidden sm:inline">Flex Card</span>
+          </button>
+          <button data-action="info" data-info-key="flex_card" title="Справка по Flex Card" aria-label="Справка по Flex Card" class="info-btn">i</button>
+          <button data-action="open-onboarding" title="Открыть обучение заново" aria-label="Открыть обучение заново" class="px-2.5 py-2 rounded-xl bg-card2 border border-border hover:border-skyc/60 text-zinc-300 hover:text-skyc text-[11px] font-bold transition btn-press">
+            🎓
+          </button>
+          <button data-action="next-day" class="px-2.5 py-2 rounded-xl bg-card2 border border-border hover:border-neon/50 text-[11px] font-bold text-zinc-200 transition btn-press hidden sm:flex items-center gap-1">
+            <span>⏭</span><span>День</span>
+          </button>
+          <button data-action="open-reset" class="px-2.5 py-2 rounded-xl bg-card2 border border-border hover:border-danger/60 text-zinc-400 hover:text-danger text-[11px] font-bold transition btn-press">
+            Сброс
+          </button>
+        </div>
+      </div>
+
+      <!-- Прогресс карьеры + метрики -->
+      <div class="mt-2 flex items-center gap-2 text-[10px]">
+        <span class="text-zinc-400 shrink-0">Карьера:</span>
+        <div class="flex-1 h-1.5 bg-zinc-800 rounded-full overflow-hidden">
+          <div id="ui-career-bar" class="h-full bg-grail rounded-full transition-all duration-300" style="width: 5%"></div>
+        </div>
+        <span id="ui-career-pct" class="text-grail font-bold tabular-nums shrink-0">5%</span>
+      </div>
+
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-2">
+        <div class="bg-card border border-border rounded-xl px-2.5 py-1.5 flex items-center justify-between">
+          <div>
+            <div class="text-[10px] text-zinc-400">Рейтинг</div>
+            <div class="flex items-center gap-1 mt-0.5">
+              <span id="ui-stars" class="text-amberc text-xs leading-none">★★★★☆</span>
+              <span id="ui-rating" class="text-xs font-bold tabular-nums">4.0</span>
+            </div>
+          </div>
+          <span id="ui-sales" class="text-[10px] text-zinc-500">0 сделок</span>
+        </div>
+
+        <div class="bg-card border border-border rounded-xl px-2.5 py-1.5">
+          <div class="flex justify-between text-[10px] mb-1">
+            <span class="text-zinc-400">Палево</span>
+            <span id="ui-heat-val" class="font-bold text-zinc-200 tabular-nums">0%</span>
+          </div>
+          <div class="w-full h-1.5 bg-zinc-800 rounded-full overflow-hidden">
+            <div id="ui-heat-bar" class="h-full bg-neon rounded-full transition-all duration-300" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <div class="bg-card border border-border rounded-xl px-2.5 py-1.5 flex items-center justify-between">
+          <div>
+            <div class="text-[10px] text-zinc-400">Склад (лимит)</div>
+            <div class="text-xs font-bold mt-0.5 tabular-nums">
+              <span id="ui-storage-used">0</span><span class="text-zinc-500"> / </span><span id="ui-storage-max">6</span>
+            </div>
+          </div>
+          <span id="ui-ship-badge" class="hidden text-[10px] font-bold px-1.5 py-0.5 rounded bg-skyc/20 text-skyc border border-skyc/30">0 отпр.</span>
+        </div>
+
+        <div class="bg-card border border-border rounded-xl px-2.5 py-1.5 flex items-center justify-between">
+          <div>
+            <div class="text-[10px] text-zinc-400">Сетка акков</div>
+            <div class="text-xs font-bold mt-0.5 text-neon">Ур. <span id="ui-acc-lvl">1</span> · <span id="ui-acc-count">1</span> акк.</div>
+          </div>
+          <button data-action="next-day" class="sm:hidden px-2 py-1 rounded-lg bg-card2 border border-border text-[10px] font-bold text-zinc-200">⏭ День</button>
+          <span id="ui-cargo-badge" class="hidden sm:inline text-[10px] font-bold px-1.5 py-0.5 rounded bg-amberc/20 text-amberc border border-amberc/30 animate-pulse-soft">0 в пути</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Десктопная навигация -->
+    <nav class="hidden md:block border-t border-border/70 bg-card/70">
+      <div class="max-w-7xl mx-auto px-4 flex items-center gap-2 py-1.5 overflow-x-auto">
+        <div class="flex items-center gap-1">
+          <button data-tab="buy" class="nav-btn px-3.5 py-2 rounded-xl text-xs font-semibold transition flex items-center gap-1.5">🛒 Закуп</button>
+          <button data-action="info" data-info-key="tab_buy" title="Справка: Закуп" aria-label="Справка: Закуп" class="info-btn">i</button>
+        </div>
+        <div class="flex items-center gap-1">
+          <button data-tab="storage" class="nav-btn px-3.5 py-2 rounded-xl text-xs font-semibold transition flex items-center gap-1.5">📦 Склад <span id="d-b-storage" class="hidden text-[10px] px-1.5 rounded-full bg-card2 border border-border">0</span></button>
+          <button data-action="info" data-info-key="tab_storage" title="Справка: Склад" aria-label="Справка: Склад" class="info-btn">i</button>
+        </div>
+        <div class="flex items-center gap-1">
+          <button data-tab="locations" class="nav-btn px-3.5 py-2 rounded-xl text-xs font-semibold transition flex items-center gap-1.5">🗺️ Локации</button>
+          <button data-action="info" data-info-key="tab_locations" title="Справка: Локации" aria-label="Справка: Локации" class="info-btn">i</button>
+        </div>
+        <div class="flex items-center gap-1">
+          <button data-tab="showroom" class="nav-btn px-3.5 py-2 rounded-xl text-xs font-semibold transition flex items-center gap-1.5">🏛️ Шоурум</button>
+          <button data-action="info" data-info-key="tab_showroom" title="Справка: Шоурум" aria-label="Справка: Шоурум" class="info-btn">i</button>
+        </div>
+        <div class="flex items-center gap-1">
+          <button data-tab="chats" class="nav-btn px-3.5 py-2 rounded-xl text-xs font-semibold transition flex items-center gap-1.5">💬 Чаты <span id="d-b-chats" class="hidden text-[10px] px-1.5 rounded-full bg-danger text-white">0</span></button>
+          <button data-action="info" data-info-key="tab_chats" title="Справка: Чаты" aria-label="Справка: Чаты" class="info-btn">i</button>
+        </div>
+        <div class="flex items-center gap-1">
+          <button data-tab="team" class="nav-btn px-3.5 py-2 rounded-xl text-xs font-semibold transition flex items-center gap-1.5">👥 Команда и Бизнес</button>
+          <button data-action="info" data-info-key="tab_team" title="Справка: Команда и Бизнес" aria-label="Справка: Команда и Бизнес" class="info-btn">i</button>
+        </div>
+      </div>
+    </nav>
+  </header>
+
+  <!-- ===== ОБЯЗАТЕЛЬНЫЙ ОНБОРДИНГ-ЭКРАН ===== -->
+  <div id="onboarding-overlay" class="hidden fixed inset-0 z-[60] bg-black/95 backdrop-blur-md items-center justify-center p-3 sm:p-5" style="display:none;pointer-events:none;">
+    <div class="bg-card border border-neon/40 rounded-3xl max-w-2xl w-full p-5 sm:p-7 space-y-5 animate-pop shadow-2xl">
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <span class="px-2.5 py-1 rounded-lg bg-neon/15 text-neon border border-neon/30 text-[11px] font-black">ОНБОРДИНГ</span>
+          <span id="onb-step-label" class="text-xs text-zinc-400 font-semibold">Шаг 1 из 4</span>
+        </div>
+        <div class="flex items-center gap-1.5" id="onb-dots"></div>
+      </div>
+
+      <div id="onb-slide-content" class="space-y-4 min-h-[230px]"></div>
+
+      <div class="bg-card2/80 border border-border rounded-2xl p-3.5 space-y-2">
+        <div class="text-[11px] font-bold text-zinc-300">Стартовый стиль (влияет на подсказки, баланс 15 000 ₽):</div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2" id="onb-style-buttons">
+          <button type="button" data-action="onb-style" data-style="legit" class="onb-style-btn p-2.5 rounded-xl border text-left transition">
+            <div class="text-xs font-extrabold text-neon">✨ Чистый легит</div>
+            <div class="text-[10px] text-zinc-400">Меньше палева, фокус на архив и шоурум.</div>
+          </button>
+          <button type="button" data-action="onb-style" data-style="grey" class="onb-style-btn p-2.5 rounded-xl border text-left transition">
+            <div class="text-xs font-extrabold text-danger">🔥 Серый оборот</div>
+            <div class="text-[10px] text-zinc-400">Быстрая маржа на репликах, контроль акков.</div>
+          </button>
+          <button type="button" data-action="onb-style" data-style="flip" class="onb-style-btn p-2.5 rounded-xl border text-left transition">
+            <div class="text-xs font-extrabold text-grail">🧰 Охотник за лутом</div>
+            <div class="text-[10px] text-zinc-400">Коробки-ликвидации, VIP и стена граалей.</div>
+          </button>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+        <button type="button" data-action="onb-skip" class="text-xs text-zinc-400 hover:text-white underline underline-offset-4 px-2 py-1.5">
+          Пропустить обучение
+        </button>
+        <div class="flex items-center gap-2">
+          <button type="button" data-action="onb-prev" class="px-4 py-2.5 rounded-xl bg-card2 border border-border text-xs font-bold text-zinc-200 btn-press">
+            ← Назад
+          </button>
+          <button id="onb-next-btn" type="button" data-action="onb-next" class="px-5 py-2.5 rounded-xl bg-neon hover:bg-green-400 text-zinc-950 text-xs font-black btn-press">
+            Далее →
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== КОНТЕКСТНОЕ ИНФО-ОКНО (i) ===== -->
+  <div id="info-modal" data-backdrop="info" class="hidden fixed inset-0 z-[70] bg-black/80 backdrop-blur-sm items-center justify-center p-4" style="display:none;pointer-events:none;">
+    <div class="bg-card border border-skyc/50 rounded-2xl max-w-md w-full p-5 space-y-3.5 animate-pop">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <span class="text-[10px] font-black px-2 py-0.5 rounded bg-skyc/15 text-skyc border border-skyc/30 uppercase">Справка</span>
+          <h3 id="info-title" class="font-extrabold text-base text-white mt-1.5"></h3>
+        </div>
+        <button data-action="close-info" class="text-zinc-400 hover:text-white text-lg px-2" aria-label="Закрыть справку">✕</button>
+      </div>
+      <p id="info-lead" class="text-xs text-zinc-300 leading-relaxed"></p>
+      <div class="space-y-2 text-xs">
+        <div class="p-3 rounded-xl bg-card2 border border-border">
+          <div class="font-bold text-neon mb-0.5">Экономика и бонусы</div>
+          <div id="info-econ" class="text-zinc-300"></div>
+        </div>
+        <div class="p-3 rounded-xl bg-card2 border border-border">
+          <div class="font-bold text-amberc mb-0.5">Риски</div>
+          <div id="info-risk" class="text-zinc-300"></div>
+        </div>
+        <div class="p-3 rounded-xl bg-grail/10 border border-grail/30">
+          <div class="font-bold text-grail mb-0.5">Совет профи</div>
+          <div id="info-tip" class="text-zinc-200"></div>
+        </div>
+      </div>
+      <button data-action="close-info" class="w-full py-2.5 rounded-xl bg-skyc text-zinc-950 font-extrabold text-xs btn-press">Понятно</button>
+    </div>
+  </div>
+
+  <!-- ===== ОСНОВНОЙ КОНТЕНТ ===== -->
+  <main id="app-main" class="max-w-7xl w-full mx-auto px-3 sm:px-4 py-4 flex-1">
+
+    <!-- 1. ЗАКУП -->
+    <section id="tab-buy" class="tab-content space-y-5">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+        <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1" id="supplier-tabs"></div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button data-action="refresh-feed" class="shrink-0 px-3.5 py-2 rounded-xl bg-card2 border border-border hover:border-neon/50 text-xs font-semibold transition btn-press">
+            🔄 Обновить ленту <span class="text-zinc-400">(200 ₽)</span>
+          </button>
+          <button data-action="info" data-info-key="tab_buy" title="Справка по закупкам" aria-label="Справка по закупкам" class="info-btn">i</button>
+        </div>
+      </div>
+      <div id="supplier-desc" class="bg-card border border-border rounded-2xl p-3.5 text-xs text-zinc-300 flex flex-wrap justify-between gap-2"></div>
+      <div id="supplier-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+
+      <!-- Коробки-ликвидации -->
+      <div class="pt-2 space-y-2.5">
+        <div class="flex items-center gap-2">
+          <h3 class="text-sm sm:text-base font-extrabold">📦 Коробки-ликвидации («Кот в мешке»)</h3>
+          <button data-action="info" data-info-key="mystery_box" title="Справка по коробкам-ликвидации" aria-label="Справка по коробкам-ликвидации" class="info-btn">i</button>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="bg-card border border-border hover:border-amberc/50 rounded-2xl p-4 flex flex-col justify-between gap-3 transition">
+            <div class="flex items-start justify-between gap-2">
+              <div class="flex items-start gap-3">
+                <div class="w-11 h-11 rounded-xl bg-amberc/15 border border-amberc/30 flex items-center justify-center text-2xl shrink-0">🛍️</div>
+                <div>
+                  <div class="font-extrabold text-sm">Малый мешок с ликвидации</div>
+                  <p class="text-xs text-zinc-400 mt-0.5">3 случайные вещи. Шанс поймать оригинал или годную реплику.</p>
+                </div>
+              </div>
+              <button data-action="info" data-info-key="box_small" title="Справка: Малый мешок" aria-label="Справка: Малый мешок" class="info-btn shrink-0">i</button>
+            </div>
+            <button data-action="open-box" data-box="small" class="w-full py-2.5 rounded-xl bg-amberc hover:bg-amber-400 text-zinc-950 text-xs font-extrabold transition btn-press">Выкупить за 18 000 ₽</button>
+          </div>
+
+          <div class="bg-card border border-grail/40 hover:border-grail rounded-2xl p-4 flex flex-col justify-between gap-3 transition grail-glow">
+            <div class="flex items-start justify-between gap-2">
+              <div class="flex items-start gap-3">
+                <div class="w-11 h-11 rounded-xl bg-grail/15 border border-grail/40 flex items-center justify-center text-2xl shrink-0">🧰</div>
+                <div>
+                  <div class="font-extrabold text-sm text-grail">Оптовый короб (Архив)</div>
+                  <p class="text-xs text-zinc-400 mt-0.5">5 вещей повышенной редкости. Высокий шанс редкого GRAIL.</p>
+                </div>
+              </div>
+              <button data-action="info" data-info-key="box_big" title="Справка: Оптовый короб" aria-label="Справка: Оптовый короб" class="info-btn shrink-0">i</button>
+            </div>
+            <button data-action="open-box" data-box="big" class="w-full py-2.5 rounded-xl bg-grail hover:bg-purple-400 text-zinc-950 text-xs font-extrabold transition btn-press">Выкупить за 65 000 ₽</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. СКЛАД -->
+    <section id="tab-storage" class="tab-content hidden space-y-5">
+      <div id="cargo-section" class="hidden space-y-2.5">
+        <div class="flex items-center gap-2">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-skyc">✈️ Посылки в пути (Карго)</h3>
+          <button data-action="info" data-info-key="cargo" title="Справка по карго-доставке" aria-label="Справка по карго-доставке" class="info-btn">i</button>
+        </div>
+        <div id="cargo-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+      </div>
+
+      <div class="space-y-2.5">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <h2 class="text-lg font-extrabold">Вещи в наличии</h2>
+            <button data-action="info" data-info-key="tab_storage" title="Справка по складу" aria-label="Справка по складу" class="info-btn">i</button>
+          </div>
+          <span id="ui-inv-count" class="text-xs text-zinc-400">0 вещей</span>
+        </div>
+        <div id="storage-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+      </div>
+    </section>
+
+    <!-- 3. ЛОКАЦИИ -->
+    <section id="tab-locations" class="tab-content hidden space-y-4">
+      <div>
+        <h2 class="text-lg font-extrabold flex items-center gap-2">Локации и точки продаж <button data-action="info" data-info-key="tab_locations" title="Справка по локациям" aria-label="Справка по локациям" class="info-btn">i</button></h2>
+        <p class="text-xs text-zinc-400">Переключай активную локацию — она даёт бонусы к лимиту склада, закупу, скорости доставок или открывает Конструктор шоурума.</p>
+      </div>
+      <div id="locations-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+    </section>
+
+    <!-- 4. ШОУРУМ -->
+    <section id="tab-showroom" class="tab-content hidden space-y-5">
+      <div id="showroom-header-card" class="bg-card border border-border rounded-2xl p-4 sm:p-5 space-y-3 transition">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-lg font-extrabold flex items-center gap-2"><span>🏛️</span> Конструктор шоурума &amp; Стена Граалей <button data-action="info" data-info-key="tab_showroom" title="Справка по шоуруму" aria-label="Справка по шоуруму" class="info-btn">i</button></h2>
+            <p class="text-xs text-zinc-400 mt-0.5">Граали на витрине дают +6% к продажам каждый, интерьер усиливает чек и защиту.</p>
+          </div>
+          <span id="ui-showroom-bonus" class="text-xs font-bold px-3 py-1 rounded-xl bg-neon/15 text-neon border border-neon/30">Бонус: +0%</span>
+        </div>
+        <div id="showroom-active-badges" class="flex flex-wrap gap-1.5"></div>
+      </div>
+
+      <div class="space-y-2.5">
+        <div class="flex items-center gap-2">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-grail">Витрина / Стена Граалей</h3>
+          <button data-action="info" data-info-key="grail_wall" title="Справка по Стене Граалей" aria-label="Справка по Стене Граалей" class="info-btn">i</button>
+        </div>
+        <div id="showroom-showcase" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"></div>
+      </div>
+
+      <div class="space-y-2.5">
+        <div class="flex items-center gap-2">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-zinc-400">Прокачка интерьера</h3>
+          <button data-action="info" data-info-key="showroom_upgrades" title="Справка по интерьеру" aria-label="Справка по интерьеру" class="info-btn">i</button>
+        </div>
+        <div id="showroom-upgrades" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+      </div>
+    </section>
+
+    <!-- 5. ЧАТЫ -->
+    <section id="tab-chats" class="tab-content hidden">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <div class="lg:col-span-4 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <h2 class="text-base font-extrabold flex items-center gap-2">Диалоги (Авито-стиль) <button data-action="info" data-info-key="tab_chats" title="Справка по чатам" aria-label="Справка по чатам" class="info-btn">i</button></h2>
+            <button data-action="clear-chats" class="text-[11px] text-zinc-400 hover:text-white">Очистить закрытые</button>
+          </div>
+          <div id="chats-list" class="space-y-2 max-h-[300px] lg:max-h-[580px] overflow-y-auto pr-1"></div>
+        </div>
+        <div class="lg:col-span-8">
+          <div id="chat-window" class="bg-card border border-border rounded-2xl overflow-hidden flex flex-col min-h-[460px] max-h-[640px]"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6. КОМАНДА И БИЗНЕС -->
+    <section id="tab-team" class="tab-content hidden space-y-5">
+      <div class="space-y-2.5">
+        <h3 class="text-sm font-extrabold flex items-center gap-2"><span>🚚</span> Активные отправки (СДЭК / Авито / Boxberry) <button data-action="info" data-info-key="shipments" title="Справка по отправкам" aria-label="Справка по отправкам" class="info-btn">i</button></h3>
+        <div id="shipments-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+      </div>
+
+      <div class="space-y-2.5">
+        <h3 class="text-sm font-extrabold flex items-center gap-2">👥 Команда, Сетка аккаунтов и Прогрев <button data-action="info" data-info-key="staff" title="Справка по команде" aria-label="Справка по команде" class="info-btn">i</button></h3>
+        <div id="staff-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+      </div>
+
+      <div class="space-y-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h3 class="text-sm font-extrabold flex items-center gap-2"><span>👑</span> Ежедневные VIP-контракты (выплата x1.8) <button data-action="info" data-info-key="vip" title="Справка по VIP-контрактам" aria-label="Справка по VIP-контрактам" class="info-btn">i</button></h3>
+          <button data-action="refresh-vip" class="px-3 py-1.5 rounded-xl bg-card2 border border-border hover:border-grail/50 text-xs font-semibold btn-press">Обновить (1 000 ₽)</button>
+        </div>
+        <div id="vip-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+      </div>
+
+      <div class="bg-card border border-border rounded-2xl p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-extrabold flex items-center gap-2">💾 Экспорт / Импорт сейва (для друзей) <button data-action="info" data-info-key="saves" title="Справка по сейвам" aria-label="Справка по сейвам" class="info-btn">i</button></h3>
+            <p class="text-xs text-zinc-400">Скопируй JSON-код прогресса или вставь код друга, чтобы загрузить его сейв.</p>
+          </div>
+          <div class="flex gap-2">
+            <button data-action="export-save" class="px-3 py-2 rounded-xl bg-card2 border border-border hover:border-neon text-xs font-bold btn-press">Экспорт</button>
+            <button data-action="import-save" class="px-3 py-2 rounded-xl bg-neon text-zinc-950 text-xs font-extrabold btn-press">Импорт</button>
+          </div>
+        </div>
+        <textarea id="save-io" rows="3" placeholder="Здесь появится код сохранения или вставь сюда код друга..." class="w-full bg-bg border border-border rounded-xl p-3 text-xs font-mono text-zinc-200 focus:outline-none focus:border-neon"></textarea>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ===== МОБИЛЬНАЯ НАВИГАЦИЯ ===== -->
+  <nav class="md:hidden fixed bottom-0 inset-x-0 z-40 glass border-t border-border px-1 py-1.5">
+    <div class="grid grid-cols-6 gap-0.5">
+      <button data-tab="buy" class="nav-btn-m flex flex-col items-center py-1.5 rounded-xl text-[9px] font-semibold"><span class="text-base leading-none mb-0.5">🛒</span>Закуп</button>
+      <button data-tab="storage" class="nav-btn-m flex flex-col items-center py-1.5 rounded-xl text-[9px] font-semibold relative"><span class="text-base leading-none mb-0.5">📦</span>Склад<span id="m-b-storage" class="hidden absolute top-0.5 right-1 text-[8px] px-1 rounded-full bg-card2 border border-border">0</span></button>
+      <button data-tab="locations" class="nav-btn-m flex flex-col items-center py-1.5 rounded-xl text-[9px] font-semibold"><span class="text-base leading-none mb-0.5">🗺️</span>Локации</button>
+      <button data-tab="showroom" class="nav-btn-m flex flex-col items-center py-1.5 rounded-xl text-[9px] font-semibold"><span class="text-base leading-none mb-0.5">🏛️</span>Шоурум</button>
+      <button data-tab="chats" class="nav-btn-m flex flex-col items-center py-1.5 rounded-xl text-[9px] font-semibold relative"><span class="text-base leading-none mb-0.5">💬</span>Чаты<span id="m-b-chats" class="hidden absolute top-0.5 right-1 text-[8px] px-1 rounded-full bg-danger text-white">0</span></button>
+      <button data-tab="team" class="nav-btn-m flex flex-col items-center py-1.5 rounded-xl text-[9px] font-semibold"><span class="text-base leading-none mb-0.5">👥</span>Бизнес</button>
+    </div>
+  </nav>
+
+  <!-- ===== МОДАЛКА ДОСТАВКИ ===== -->
+  <div id="delivery-modal" data-backdrop="delivery" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm items-center justify-center p-4" style="display:none;pointer-events:none;">
+    <div class="bg-card border border-border rounded-2xl max-w-md w-full p-5 space-y-4 animate-pop">
+      <div class="flex items-center justify-between">
+        <h3 class="font-extrabold text-base">🚚 Выбери службу доставки</h3>
+        <button data-action="close-delivery" class="text-zinc-400 hover:text-white text-lg px-2">✕</button>
+      </div>
+      <div class="space-y-2" id="delivery-options"></div>
+    </div>
+  </div>
+
+  <!-- ===== МОДАЛКА РАЗБОРКИ ===== -->
+  <div id="dispute-modal" data-backdrop="dispute" class="hidden fixed inset-0 z-50 bg-black/85 backdrop-blur-sm items-center justify-center p-4" style="display:none;pointer-events:none;">
+    <div class="bg-card border border-amberc/50 rounded-2xl max-w-md w-full p-5 space-y-4 animate-pop">
+      <div class="flex items-center justify-between">
+        <span id="dispute-badge" class="text-[10px] font-black px-2 py-0.5 rounded bg-amberc/20 text-amberc uppercase">Разборка</span>
+        <button data-action="close-dispute" class="text-zinc-400 hover:text-white text-lg px-2">✕</button>
+      </div>
+      <div>
+        <h3 id="dispute-title" class="font-extrabold text-base text-white"></h3>
+        <p id="dispute-desc" class="text-xs text-zinc-300 mt-1 leading-relaxed"></p>
+      </div>
+      <div id="dispute-choices" class="space-y-2"></div>
+    </div>
+  </div>
+
+  <!-- ===== МОДАЛКА КОРОБКИ ===== -->
+  <div id="box-modal" data-backdrop="box" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm items-center justify-center p-4" style="display:none;pointer-events:none;">
+    <div class="bg-card border border-border rounded-2xl max-w-lg w-full p-5 space-y-4 animate-pop max-h-[85vh] overflow-y-auto">
+      <div class="flex items-center justify-between">
+        <h3 class="font-extrabold text-base">🎉 Лут из коробки-ликвидации</h3>
+        <button data-action="close-box" class="text-zinc-400 hover:text-white text-lg px-2">✕</button>
+      </div>
+      <div id="box-modal-items" class="space-y-2"></div>
+      <button data-action="close-box" class="w-full py-2.5 rounded-xl bg-neon text-zinc-950 font-extrabold text-sm btn-press">Забрать на склад</button>
+    </div>
+  </div>
+
+  <!-- ===== МОДАЛКА FLEX CARD ===== -->
+  <div id="flex-modal" data-backdrop="flex" class="hidden fixed inset-0 z-50 bg-black/85 backdrop-blur-sm items-center justify-center p-4" style="display:none;pointer-events:none;">
+    <div class="bg-card border border-grail/50 rounded-2xl max-w-xl w-full p-5 space-y-4 animate-pop">
+      <div class="flex items-center justify-between">
+        <h3 class="font-extrabold text-base text-grail">🃏 Flex Card — Поделиться с друзьями</h3>
+        <button data-action="close-flex" class="text-zinc-400 hover:text-white text-lg px-2">✕</button>
+      </div>
+      <canvas id="flex-canvas" width="900" height="500" class="w-full h-auto rounded-xl border border-border bg-[#0e0f13]"></canvas>
+      <div class="flex gap-2">
+        <button data-action="download-flex" class="flex-1 py-2.5 rounded-xl bg-grail hover:bg-purple-400 text-zinc-950 text-xs font-extrabold btn-press">Скачать PNG</button>
+        <button data-action="close-flex" class="px-4 py-2.5 rounded-xl bg-card2 border border-border text-xs font-bold btn-press">Закрыть</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== МОДАЛКА СБРОСА ===== -->
+  <div id="reset-modal" data-backdrop="reset" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm items-center justify-center p-4" style="display:none;pointer-events:none;">
+    <div class="bg-card border border-border rounded-2xl max-w-sm w-full p-5 space-y-4 animate-pop">
+      <h3 class="font-bold text-base">Сбросить весь прогресс?</h3>
+      <p class="text-xs text-zinc-400">Все локации, вещи, шоурум, команда и баланс обнулятся.</p>
+      <div class="flex gap-2">
+        <button data-action="close-reset" class="flex-1 py-2.5 rounded-xl bg-card2 border border-border text-sm font-semibold">Отмена</button>
+        <button data-action="confirm-reset" class="flex-1 py-2.5 rounded-xl bg-danger text-white text-sm font-semibold">Сбросить</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== TOAST ===== -->
+  <div id="toast-container" class="fixed bottom-24 md:bottom-5 right-3 sm:right-5 z-[80] flex flex-col gap-2 max-w-xs w-full pointer-events-none"></div>
+
+  <script>
+    const SAVE_KEY = 'kargo_v35_save';
+
+    const CATEGORIES = {
+      shoes:   { name: 'Обувь',     icon: '👟' },
+      puffer:  { name: 'Пуховик',   icon: '🧥' },
+      hoodie:  { name: 'Худи',      icon: '🧶' },
+      acc:     { name: 'Аксессуар', icon: '👜' },
+      archive: { name: 'Архив',     icon: '💎' }
+    };
+
+    const SEASONS = [
+      { id: 'autumn', name: 'Осень', icon: '🍂', mults: { hoodie: 1.25, shoes: 1.15, puffer: 1.10, acc: 1.0, archive: 1.05 } },
+      { id: 'winter', name: 'Зима',  icon: '❄️', mults: { puffer: 1.45, hoodie: 1.20, shoes: 0.90, acc: 0.95, archive: 1.10 } },
+      { id: 'spring', name: 'Весна', icon: '🌱', mults: { shoes: 1.30, hoodie: 1.15, puffer: 0.75, acc: 1.15, archive: 1.10 } },
+      { id: 'summer', name: 'Лето',  icon: '☀️', mults: { acc: 1.35, shoes: 1.25, hoodie: 0.85, puffer: 0.60, archive: 1.15 } }
+    ];
+
+    const EVENTS = [
+      { text: 'Спокойный рынок', mults: {}, cargoMult: 1 },
+      { text: 'Хайп на архив: Архив +40%', mults: { archive: 1.4 }, cargoMult: 1 },
+      { text: 'Затор на границе: карго дольше в 1.7x', mults: {}, cargoMult: 1.7 },
+      { text: 'Сезон кроссовок: Обувь +25%', mults: { shoes: 1.25 }, cargoMult: 1 },
+      { text: 'Похолодало: Пуховики +30%', mults: { puffer: 1.3 }, cargoMult: 1 }
+    ];
+
+    const LOCATIONS = [
+      { id: 'balcony',  name: 'Балкон дома',         icon: '🏠', cost: 0,      slots: 6,  desc: 'Стартовая точка. Базовые условия и лимит 6 вещей.' },
+      { id: 'market',   name: 'Местный рынок',       icon: '🏪', cost: 0,      slots: 6,  desc: 'Активная скидка -10% на закуп дешёвых вещей с рынка.' },
+      { id: 'pvz',      name: 'ПВЗ / Точка у метро', icon: '🚇', cost: 20000,  slots: 12, desc: 'Лимит 12 вещей, +10% к скорости доставок и встреч.' },
+      { id: 'garage',   name: 'Гараж-склад',         icon: '🚗', cost: 55000,  slots: 25, desc: 'Лимит 25 вещей и удобная работа с оптовыми коробками.' },
+      { id: 'showroom', name: 'Свой шоурум',         icon: '🏛️', cost: 140000, slots: 60, desc: 'Лимит 60 вещей, +20% к чеку продаж и Конструктор шоурума.' }
+    ];
+
+    const SHOWROOM_UPGRADES = [
+      { id: 'neon',   name: 'Неоновая вывеска',        icon: '💡', cost: 18000, desc: '+8% к потоку клиентов и быстрее сообщения.' },
+      { id: 'rails',  name: 'Рейлы и подсветка',       icon: '✨', cost: 26000, desc: '+10% к цене продажи всех вещей.' },
+      { id: 'sofa',   name: 'Зона примерки с диваном', icon: '🛋️', cost: 34000, desc: '+15% к успеху личных встреч.' },
+      { id: 'legit',  name: 'Касса и легит-зона',      icon: '🔍', cost: 42000, desc: '-15% к шансу возврата на доставке.' },
+      { id: 'coffee', name: 'Кофемашина для VIP',      icon: '☕', cost: 30000, desc: '+12% к чаевым и оверпрайсу.' }
+    ];
+
+    const SUPPLIERS = {
+      market:  { id: 'market',  name: 'Местный рынок (Садовод)', icon: '🏪', deliverySec: 0,  desc: 'Мгновенная покупка. При активной локации «Местный рынок» — скидка -10%.' },
+      china:   { id: 'china',   name: 'Китай / Карго',           icon: '🇨🇳', deliverySec: 16, desc: 'Дешевле в закупе, едет по таймеру. Есть риск задержки/помятой коробки.' },
+      archive: { id: 'archive', name: 'Архив / Оригинал',        icon: '💎', deliverySec: 10, desc: 'Высокий чек, чистая репутация и редкие граали для витрины.' }
+    };
+
+    const ITEM_POOL = [
+      { name: 'Dunk Low Panda', cat: 'shoes', base: 8500, tier: 1 },
+      { name: 'Campus 00s Grey', cat: 'shoes', base: 7800, tier: 1 },
+      { name: 'NB 2002R Protection', cat: 'shoes', base: 16500, tier: 2 },
+      { name: 'TNF 1996 Nuptse', cat: 'puffer', base: 16000, tier: 1 },
+      { name: 'Stone Island Down', cat: 'puffer', base: 34000, tier: 2 },
+      { name: 'Stüssy Basic Hoodie', cat: 'hoodie', base: 7400, tier: 1 },
+      { name: 'Bape Shark Full Zip', cat: 'hoodie', base: 24000, tier: 2 },
+      { name: 'Carhartt Bag', cat: 'acc', base: 4400, tier: 1 },
+      { name: 'Diesel 1DR Shoulder', cat: 'acc', base: 26000, tier: 2 },
+      { name: 'Rick Owens Geobasket', cat: 'archive', base: 68000, tier: 3, grail: true },
+      { name: 'Balenciaga 3XL', cat: 'archive', base: 56000, tier: 3, grail: true },
+      { name: 'Chrome Hearts Denim', cat: 'archive', base: 82000, tier: 3, grail: true },
+      { name: 'Vetements Heavy Hoodie', cat: 'archive', base: 52000, tier: 3, grail: true }
+    ];
+
+    const STAFF_LIST = [
+      { id: 'buyer',   name: 'Байер в Китае',  icon: '🧑‍💼', cost: 35000, desc: 'Снижает риск брака и ускоряет карго на 30%.' },
+      { id: 'manager', name: 'Менеджер чатов', icon: '👩‍💻', cost: 48000, desc: 'Пассивный доход +4 500 ₽ каждые 60 сек.' },
+      { id: 'checker', name: 'Легитчекер',     icon: '🔍',   cost: 55000, desc: '+15% к цене продажи всех оригиналов.' },
+      { id: 'courier', name: 'Курьер / Фото',  icon: '🛵',   cost: 28000, desc: 'Скидка 50% на химчистку и ускорение отправок.' }
+    ];
+
+    const DELIVERY_SERVICES = [
+      { id: 'avito',    name: 'Авито Доставка', fee: 0.05, time: 18, risk: 0.14, color: 'text-skyc' },
+      { id: 'cdek',     name: 'СДЭК',           fee: 0.07, time: 12, risk: 0.08, color: 'text-neon' },
+      { id: 'boxberry', name: 'Boxberry',       fee: 0.03, time: 24, risk: 0.18, color: 'text-amberc' }
+    ];
+
+    const BUYER_NAMES = ['Артём', 'Никита', 'Макс', 'Влад', 'Даня', 'Кирилл', 'Алина', 'Соня', 'Дима', 'Глеб', 'Егор'];
+
+    const INFO_DB = {
+      tab_buy: {
+        title: 'Закуп и поставщики',
+        lead: 'Здесь формируется твой товарный запас: от дешёвого рынка до архивного оригинала.',
+        econ: 'Реплика дешевле в закупе и даёт быстрый оборот; оригинал держит высокий чек и чистый рейтинг.',
+        risk: 'На Китай/Карго возможны задержки на границе и помятые коробки; продажа пали под видом орига растит Палево.',
+        tip: 'Сверяй текущий сезон и новость дня перед крупным закупом — тренды меняют маржу.'
+      },
+      mystery_box: {
+        title: 'Коробки-ликвидации',
+        lead: 'Оптовый лот с закрытого склада без предварительного осмотра каждой позиции.',
+        econ: 'Позволяют быстро набить склад или поймать редкий GRAIL для витрины.',
+        risk: 'Внутри могут попасться вещи с более низким состоянием или реплики.',
+        tip: 'Открывай коробки, когда на складе есть свободные слоты и бюджет на химчистку.'
+      },
+      box_small: {
+        title: 'Малый мешок с ликвидации',
+        lead: '3 случайные вещи базового и среднего уровня за 18 000 ₽.',
+        econ: 'Хороший старт после первых продаж на Авито.',
+        risk: 'Умеренный разброс по состоянию и легитности.',
+        tip: 'Перед выставкой в чат прогони лучшие позиции через химчистку.'
+      },
+      box_big: {
+        title: 'Оптовый короб (Архив)',
+        lead: '5 вещей повышенной редкости за 65 000 ₽ с шансом GRAIL.',
+        econ: 'Высокий апсайд на перепродаже и усилении шоурума.',
+        risk: 'Требует крупного банка и свободных слотов склада.',
+        tip: 'Граали выгоднее поставить на Стену Граалей (+6% к продажам каждый).'
+      },
+      cargo: {
+        title: 'Посылки в пути (Карго)',
+        lead: 'Партии из Китая и архива едут по таймеру до твоего склада.',
+        econ: 'Байер в Китае ускоряет карго на 30%, а ПВЗ у метро даёт ещё -10%.',
+        risk: 'Событие «Затор на границе» увеличивает время доставки в 1.7x.',
+        tip: 'Закупай следующую партию заранее, пока текущая ещё в пути.'
+      },
+      tab_storage: {
+        title: 'Склад',
+        lead: 'Твой текущий инвентарь: подготовка, химчистка, перенос на витрину и запуск продаж.',
+        econ: 'Химчистка и фото поднимают цену на +15% и улучшают состояние.',
+        risk: 'Склад ограничен лимитом активной локации.',
+        tip: 'Не держи мёртвый груз без дела — выставляй в чаты или отправляй на VIP-контракты.'
+      },
+      tab_locations: {
+        title: 'Локации и точки продаж',
+        lead: 'Масштабирование инфраструктуры от балкона до собственного шоурума.',
+        econ: 'Открывают больше слотов, скидки на закуп, ускорение доставок и +20% к чеку в шоуруме.',
+        risk: 'Крупные точки требуют серьёзных вложений из оборота.',
+        tip: 'Сначала закрой базовые обороты на ПВЗ/Гараже, затем бери шоурум.'
+      },
+      tab_showroom: {
+        title: 'Конструктор шоурума',
+        lead: 'Превращает точку продаж в бренд с витриной и прокачкой интерьера.',
+        econ: 'Каждый грааль на витрине даёт +6% к продажам, плюс бонусы от света, рейлов и кофемашины.',
+        risk: 'Вещи на витрине временно не участвуют в обычных чатах.',
+        tip: 'Комбинируй рейлы и легит-зону, чтобы снизить возвраты и поднять средний чек.'
+      },
+      grail_wall: {
+        title: 'Стена Граалей',
+        lead: 'Витрина редких архивных вещей, работающая на статус и маржу.',
+        econ: 'Усиливает общий множитель продаж (+6% за грааль) и повышает доверие к магазину.',
+        risk: 'Редкие позиции дорого стоят в закупе.',
+        tip: 'Держи хотя бы 1–2 грааля на виду, когда качаешь оборот.'
+      },
+      showroom_upgrades: {
+        title: 'Прокачка интерьера',
+        lead: 'Модули шоурума: свет, примерка, легит-зона и сервис.',
+        econ: 'Дают постоянные проценты к потоку клиентов, цене и снижению возвратов.',
+        risk: 'Единоразовые траты без возврата.',
+        tip: 'Легит-зона особенно полезна, если активно шлёшь СДЭК и Авито Доставкой.'
+      },
+      tab_chats: {
+        title: 'Чаты с клиентами',
+        lead: 'Живой мессенджер с торгом, свободным вводом текста и выбором стратегии продаж.',
+        econ: 'Честная продажа растит рейтинг, а жёсткий торг позволяет выжать максимум.',
+        risk: 'Обман про оригинал на реплике повышает Палево и провоцирует допросы на встречах.',
+        tip: 'Пиши ключевые слова («скидка», «ориг», «доставка», «встреча») — клиент реагирует по смыслу.'
+      },
+      tab_team: {
+        title: 'Команда и Бизнес',
+        lead: 'Автоматизация, логистика, сетка аккаунтов, VIP-контракты и обмен сейвами.',
+        econ: 'Менеджер чатов даёт пассивный доход, а VIP-контракты платят x1.8.',
+        risk: 'Непрогретые аккаунты чаще ловят споры в доставке.',
+        tip: 'Экспортируй JSON-сейв перед экспериментами или чтобы сравнить прогресс с друзьями.'
+      },
+      shipments: {
+        title: 'Активные отправки',
+        lead: 'Трекинг отправленных заказов через Авито Доставку, СДЭК и Boxberry.',
+        econ: 'Комиссия зависит от службы и снижается при прогреве аккаунта.',
+        risk: 'По прибытии возможен спор о подмене/коробке с выбором тактики защиты.',
+        tip: 'Курьер и ПВЗ у метро ускоряют доставку.'
+      },
+      staff: {
+        title: 'Команда, аккаунты и прогрев',
+        lead: 'Штат сотрудников и мультиаккаунтная сетка для масштабирования.',
+        econ: 'Снижают издержки, ускоряют процессы и добавляют пассивную выручку.',
+        risk: 'Покупка слотов и прогрев дорожают с каждым уровнем.',
+        tip: 'При высоком Палеве сначала снижай его прогревом или новым аккаунтом.'
+      },
+      vip: {
+        title: 'VIP-контракты',
+        lead: 'Целевые заказы на конкретную категорию товара с повышенной выплатой.',
+        econ: 'Выплата x1.8 от рыночной оценки подходящей вещи со склада.',
+        risk: 'Забирает вещь со склада напрямую, минуя торг в чатах.',
+        tip: 'Отдавай сюда позиции, которые дольше всего лежат без офферов.'
+      },
+      saves: {
+        title: 'Экспорт / Импорт сейва',
+        lead: 'Перенос прогресса в текстовом JSON-формате.',
+        econ: 'Позволяет хранить бэкапы и обмениваться аккаунтами с друзьями.',
+        risk: 'Импорт битого JSON будет отклонён без перезаписи текущего сейва.',
+        tip: 'Сделай экспорт перед тем, как загружать чужой код.'
+      },
+      flex_card: {
+        title: 'Flex Card',
+        lead: 'Генератор карточки достижений на Canvas для отправки друзьям.',
+        econ: 'Не влияет на баланс, но фиксирует твой статус, оборот, рейтинг и палево.',
+        risk: 'Отсутствуют.',
+        tip: 'Скачай PNG после крупного апгрейда шоурума или закрытия VIP-контракта.'
+      }
+    };
+
+    const ONBOARDING_SLIDES = [
+      {
+        icon: '📈',
+        title: '1. Путь от рынка до собственного шоурума',
+        text: 'Ты начинаешь с 15 000 ₽ и балкона дома. Покупай вещи, торгуйся в мессенджере, открывай новые локации и дорасти до шоурума с витриной.',
+        bullets: ['Смена сезонов и событий рынка меняет спрос', 'Кнопка «День» ускоряет проверку циклов', 'Кнопки «i» рядом с разделами и карточками раскрывают детали']
+      },
+      {
+        icon: '🇨🇳',
+        title: '2. Закуп, паль vs оригинал и карго-риски',
+        text: 'Выбирай между рынком, Китаем/Карго и архивом. Реплика даёт высокую маржу, но оригинал и чистота репутации открывают спокойный рост.',
+        bullets: ['Карго едет по таймеру; на границе бывают задержки', 'Химчистка и фото поднимают цену на +15%', 'Коробки-ликвидации позволяют поймать редкий GRAIL']
+      },
+      {
+        icon: '💬',
+        title: '3. Чаты, личные встречи и споры в доставке',
+        text: 'Общайся со свободным вводом текста или быстрыми репликами. Перед сделкой выбирай встречу (0% комиссии) или доставку (Авито, СДЭК, Boxberry).',
+        bullets: ['На встречах возможен легит-допрос и торг за нал', 'В доставке бывают споры по коробке — защищайся или иди на компромисс', 'Ложь про оригинал на реплике растит Палево']
+      },
+      {
+        icon: '🏛️',
+        title: '4. Шоурум, команда, сетка аккаунтов и Flex Card',
+        text: 'Нанимай байера, менеджера чатов, легитчекера и курьера. Прогревай аккаунты, закрывай VIP-контракты и делись PNG-карточкой прогресса с друзьями.',
+        bullets: ['Граали на витрине шоурума дают +6% к продажам каждый', 'Экспорт/импорт JSON позволяет обмениваться сейвами', 'Выбирай стиль подсказок и начинай карьеру']
+      }
+    ];
+
+    function createInitialState() {
+      return {
+        balance: 15000,
+        turnover: 0,
+        salesCount: 0,
+        rating: 4.0,
+        heat: 0,
+        day: 1,
+        seasonIndex: 0,
+        eventIndex: 0,
+        onboardingDone: false,
+        playstyle: 'legit',
+        ownedLocations: ['balcony', 'market'],
+        activeLocation: 'balcony',
+        showroomUpgrades: [],
+        showroomItems: [],
+        hiredStaff: [],
+        accountWarmLevel: 1,
+        accountCount: 1,
+        activeTab: 'buy',
+        activeSupplier: 'market',
+        supplierFeed: [],
+        storage: [],
+        cargo: [],
+        shipments: [],
+        chats: [],
+        activeChatId: null,
+        vipContracts: [],
+        passiveTimer: 60,
+        deliveryChatId: null,
+        pendingDispute: null,
+        nextId: 1
+      };
+    }
+
+    let state = loadState();
+    let onboardingStep = 0;
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(SAVE_KEY);
+        if (!raw) return createInitialState();
+        return Object.assign(createInitialState(), JSON.parse(raw));
+      } catch (e) {
+        return createInitialState();
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(SAVE_KEY, JSON.stringify(state));
+      } catch (e) {
+        // Ignore storage quota errors
+      }
+    }
+
+    function fmtRub(n) {
+      return `${Math.round(n).toLocaleString('ru-RU')} ₽`;
+    }
+
+    function showToast(title, desc = '', type = 'info') {
+      try {
+        const box = document.getElementById('toast-container');
+        if (!box) return;
+        const colors = {
+          success: 'border-neon/60 text-neon',
+          warn: 'border-amberc/60 text-amberc',
+          danger: 'border-danger/60 text-danger',
+          info: 'border-skyc/60 text-skyc'
+        };
+        const el = document.createElement('div');
+        el.className = `bg-card border ${colors[type] || colors.info} rounded-2xl px-3.5 py-2.5 shadow-xl animate-slide-up`;
+        el.innerHTML = `<div class="text-xs font-extrabold">${title}</div>${desc ? `<div class="text-[11px] text-zinc-300 mt-0.5">${desc}</div>` : ''}`;
+        box.appendChild(el);
+        setTimeout(() => el.remove(), 3000);
+      } catch (e) {}
+    }
+
+    // ===== УПРАВЛЕНИЕ МОДАЛКАМИ =====
+    function setModalVisible(id, visible) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      if (visible) {
+        el.classList.remove('hidden');
+        el.style.display = 'flex';
+        el.style.pointerEvents = 'auto';
+        el.setAttribute('aria-hidden', 'false');
+        document.body.classList.add('overflow-hidden');
+      } else {
+        el.classList.add('hidden');
+        el.style.display = 'none';
+        el.style.pointerEvents = 'none';
+        el.setAttribute('aria-hidden', 'true');
+        const anyOpen = ['onboarding-overlay', 'info-modal', 'delivery-modal', 'dispute-modal', 'box-modal', 'flex-modal', 'reset-modal']
+          .some(mid => {
+            const m = document.getElementById(mid);
+            return m && m.style.display === 'flex';
+          });
+        if (!anyOpen) {
+          document.body.classList.remove('overflow-hidden');
+        }
+      }
+    }
+
+    function openOnboarding(force = false) {
+      if (!force && state.onboardingDone) {
+        setModalVisible('onboarding-overlay', false);
+        return;
+      }
+      onboardingStep = 0;
+      setModalVisible('onboarding-overlay', true);
+      renderOnboarding();
+    }
+
+    function completeOnboarding(skipped = false) {
+      state.onboardingDone = true;
+      saveState();
+      setModalVisible('onboarding-overlay', false);
+      switchTab(state.activeTab || 'buy');
+      const hints = {
+        legit: 'Совет: начни с оригинала и химчистки, береги рейтинг.',
+        grey: 'Совет: следи за Палевом и вовремя прогревай сетку аккаунтов.',
+        flip: 'Совет: копи банк на оптовые коробки и VIP-контракты.'
+      };
+      showToast(skipped ? 'Обучение пропущено' : 'Карьера началась!', hints[state.playstyle] || hints.legit, 'info');
+    }
+
+    function renderOnboarding() {
+      const slide = ONBOARDING_SLIDES[onboardingStep];
+      document.getElementById('onb-step-label').textContent = `Шаг ${onboardingStep + 1} из ${ONBOARDING_SLIDES.length}`;
+      document.getElementById('onb-dots').innerHTML = ONBOARDING_SLIDES.map((_, i) =>
+        `<span class="h-2 rounded-full transition-all ${i === onboardingStep ? 'w-6 bg-neon' : 'w-2 bg-zinc-700'}"></span>`
+      ).join('');
+
+      document.getElementById('onb-slide-content').innerHTML = `
+        <div class="flex items-start gap-4">
+          <div class="w-14 h-14 rounded-2xl bg-neon/15 border border-neon/35 flex items-center justify-center text-3xl shrink-0">${slide.icon}</div>
+          <div class="space-y-2">
+            <h2 class="text-xl sm:text-2xl font-black text-white">${slide.title}</h2>
+            <p class="text-xs sm:text-sm text-zinc-300 leading-relaxed">${slide.text}</p>
+          </div>
+        </div>
+        <ul class="space-y-2 pt-1">
+          ${slide.bullets.map(b => `<li class="text-xs text-zinc-200 bg-bg/70 border border-border rounded-xl px-3.5 py-2.5 flex items-center gap-2"><span class="text-neon font-black">•</span><span>${b}</span></li>`).join('')}
+        </ul>
+      `;
+
+      document.querySelectorAll('.onb-style-btn').forEach(btn => {
+        const active = btn.dataset.style === state.playstyle;
+        btn.className = `onb-style-btn p-2.5 rounded-xl border text-left transition ${active ? 'bg-card border-neon shadow-lg' : 'bg-card border-border opacity-75 hover:opacity-100'}`;
+      });
+
+      const prevBtn = document.querySelector('[data-action="onb-prev"]');
+      if (prevBtn) {
+        prevBtn.disabled = onboardingStep === 0;
+        prevBtn.classList.toggle('opacity-40', onboardingStep === 0);
+      }
+      const nextBtn = document.getElementById('onb-next-btn');
+      if (nextBtn) {
+        nextBtn.textContent = onboardingStep === ONBOARDING_SLIDES.length - 1 ? 'Начать карьеру →' : 'Далее →';
+      }
+    }
+
+    function openInfoModal(key, customData = null) {
+      const data = customData || INFO_DB[key] || INFO_DB.tab_buy;
+      document.getElementById('info-title').textContent = data.title;
+      document.getElementById('info-lead').textContent = data.lead;
+      document.getElementById('info-econ').textContent = data.econ;
+      document.getElementById('info-risk').textContent = data.risk;
+      document.getElementById('info-tip').textContent = data.tip;
+      setModalVisible('info-modal', true);
+    }
+
+    // ===== ЭКОНОМИКА И ЛОГИКА =====
+    function getActiveLocObj() {
+      return LOCATIONS.find(l => l.id === state.activeLocation) || LOCATIONS[0];
+    }
+
+    function getMaxSlots() {
+      return getActiveLocObj().slots;
+    }
+
+    function getCareerTitle() {
+      if (state.turnover >= 1000000) return 'Магнат ресейла';
+      if (state.turnover >= 450000) return 'Владелец шоурума';
+      if (state.turnover >= 180000) return 'Селлер';
+      if (state.turnover >= 60000) return 'Перекупщик';
+      return 'Новичок';
+    }
+
+    function getCareerPct() {
+      return Math.min(100, Math.max(5, Math.round((state.turnover / 1000000) * 100)));
+    }
+
+    function getSellMultiplier(status = 'orig') {
+      const season = SEASONS[state.seasonIndex];
+      const event = EVENTS[state.eventIndex];
+      let mult = 1;
+      if (state.ownedLocations.includes('showroom')) mult += 0.20;
+      if (state.showroomUpgrades.includes('rails')) mult += 0.10;
+      if (state.showroomUpgrades.includes('coffee')) mult += 0.12;
+      const grailCount = state.showroomItems.filter(x => x.grail).length;
+      mult += grailCount * 0.06;
+      if (status === 'orig' && state.hiredStaff.includes('checker')) mult += 0.15;
+      mult *= (1 + (state.rating - 4.0) * 0.08);
+      const evBoost = event.mults.archive ? 1.05 : 1;
+      return mult * (season.mults.archive ? 1.0 : 1.0) * evBoost;
+    }
+
+    function generateFeed(supId) {
+      const list = [];
+      for (let i = 0; i < 6; i++) {
+        const pool = supId === 'archive'
+          ? ITEM_POOL.filter(x => x.tier >= 2)
+          : ITEM_POOL.filter(x => x.tier <= 2);
+        const tpl = pool[Math.floor(Math.random() * pool.length)];
+        const jitter = 0.88 + Math.random() * 0.28;
+        const marketVal = Math.round((tpl.base * jitter) / 100) * 100;
+        const supFactor = supId === 'market' ? 0.62 : supId === 'china' ? 0.44 : 0.78;
+        const locDiscount = (supId === 'market' && state.activeLocation === 'market') ? 0.90 : 1.0;
+        const origPrice = Math.max(1500, Math.round((marketVal * supFactor * locDiscount) / 100) * 100);
+        const fakePrice = Math.max(900, Math.round((origPrice * 0.48) / 100) * 100);
+        list.push({
+          feedId: state.nextId++,
+          name: tpl.name,
+          cat: tpl.cat,
+          grail: Boolean(tpl.grail),
+          marketVal,
+          origPrice,
+          fakePrice,
+          deliverySec: SUPPLIERS[supId].deliverySec
+        });
+      }
+      state.supplierFeed = list;
+      saveState();
+    }
+
+    function generateVipContracts() {
+      const cats = Object.keys(CATEGORIES);
+      const clients = ['VIP-коллекционер', 'Стилист съёмки', 'Байер из Москвы', 'Закрытый клуб'];
+      state.vipContracts = [0, 1, 2].map(idx => ({
+        id: state.nextId++,
+        client: clients[(state.day + idx) % clients.length],
+        cat: cats[(state.day + idx * 2) % cats.length],
+        done: false
+      }));
+      saveState();
+    }
+
+    function buyItem(feedId, mode) {
+      const lot = state.supplierFeed.find(x => x.feedId === feedId);
+      if (!lot) return;
+      const price = mode === 'orig' ? lot.origPrice : lot.fakePrice;
+      if (state.balance < price) return showToast('Не хватает средств', '', 'danger');
+      if (state.storage.length + state.cargo.length >= getMaxSlots()) {
+        return showToast('Склад заполнен', 'Открой новую локацию или продай вещи', 'warn');
+      }
+
+      state.balance -= price;
+      const item = {
+        id: state.nextId++,
+        name: lot.name,
+        cat: lot.cat,
+        grail: lot.grail,
+        status: mode,
+        condition: mode === 'orig' ? 9 : 8,
+        buyPrice: price,
+        marketVal: lot.marketVal,
+        cleaned: false,
+        listed: false
+      };
+
+      if (lot.deliverySec > 0) {
+        const event = EVENTS[state.eventIndex];
+        let sec = Math.round(lot.deliverySec * (event.cargoMult || 1));
+        if (state.hiredStaff.includes('buyer')) sec = Math.max(4, Math.round(sec * 0.7));
+        if (state.activeLocation === 'pvz') sec = Math.max(4, Math.round(sec * 0.9));
+        state.cargo.push({ id: state.nextId++, name: item.name, totalSec: sec, remainSec: sec, item });
+        showToast('Карго отправлено', `${item.name} · ${sec} сек`, 'info');
+      } else {
+        state.storage.push(item);
+        showToast('Куплено!', `${item.name} на складе`, 'success');
+      }
+
+      saveState();
+      renderAll();
+    }
+
+    function openMysteryBox(size) {
+      const cost = size === 'big' ? 65000 : 18000;
+      const count = size === 'big' ? 5 : 3;
+      if (state.balance < cost) return showToast('Не хватает средств', '', 'danger');
+      const freeSlots = getMaxSlots() - (state.storage.length + state.cargo.length);
+      if (freeSlots < count) return showToast('Мало слотов на складе', `Нужно ${count} места`, 'warn');
+
+      state.balance -= cost;
+      const pulled = [];
+      for (let i = 0; i < count; i++) {
+        const pool = size === 'big' ? ITEM_POOL : ITEM_POOL.filter(x => x.tier <= 2);
+        const tpl = pool[Math.floor(Math.random() * pool.length)];
+        const isOrig = Math.random() < (size === 'big' ? 0.65 : 0.45);
+        const item = {
+          id: state.nextId++,
+          name: tpl.name,
+          cat: tpl.cat,
+          grail: Boolean(tpl.grail && isOrig),
+          status: isOrig ? 'orig' : 'fake',
+          condition: 6 + Math.floor(Math.random() * 4),
+          buyPrice: Math.round(cost / count),
+          marketVal: tpl.base,
+          cleaned: false,
+          listed: false
+        };
+        state.storage.push(item);
+        pulled.push(item);
+      }
+
+      document.getElementById('box-modal-items').innerHTML = pulled.map(p => `
+        <div class="flex items-center justify-between p-3 rounded-xl bg-card2 border border-border text-xs">
+          <div><b class="text-white">${CATEGORIES[p.cat].icon} ${p.name}</b> <span class="text-zinc-400">(${p.condition}/10)</span></div>
+          <span class="font-bold ${p.status === 'orig' ? 'text-neon' : 'text-danger'}">${p.grail ? 'GRAIL' : p.status === 'orig' ? 'ОРИГ' : 'ПАЛЬ'}</span>
+        </div>`).join('');
+
+      saveState();
+      setModalVisible('box-modal', true);
+      renderAll();
+    }
+
+    function cleanItem(itemId) {
+      const it = state.storage.find(x => x.id === itemId);
+      if (!it || it.cleaned) return;
+      const cost = Math.round(Math.max(500, it.marketVal * 0.08) * (state.hiredStaff.includes('courier') ? 0.5 : 1));
+      if (state.balance < cost) return showToast('Не хватает на химчистку', '', 'danger');
+      state.balance -= cost;
+      it.cleaned = true;
+      it.condition = Math.min(10, it.condition + 1);
+      it.marketVal = Math.round(it.marketVal * 1.15);
+      saveState();
+      renderAll();
+      showToast('Готово к съёмке', `${it.name} +15% к цене`, 'success');
+    }
+
+    function moveToShowroom(itemId) {
+      if (!state.ownedLocations.includes('showroom')) {
+        return showToast('Нужен шоурум', 'Открой «Свой шоурум» во вкладке Локации', 'warn');
+      }
+      const idx = state.storage.findIndex(x => x.id === itemId);
+      if (idx === -1) return;
+      const [item] = state.storage.splice(idx, 1);
+      item.listed = false;
+      state.showroomItems.push(item);
+      saveState();
+      renderAll();
+      showToast('На витрине!', `${item.name} усиливает шоурум`, 'success');
+    }
+
+    function listItem(itemId) {
+      const it = state.storage.find(x => x.id === itemId);
+      if (!it || it.listed) return;
+      it.listed = true;
+      const buyer = BUYER_NAMES[Math.floor(Math.random() * BUYER_NAMES.length)];
+      const colors = ['bg-neon/20 text-neon', 'bg-skyc/20 text-skyc', 'bg-grail/20 text-grail', 'bg-amberc/20 text-amberc'];
+      const price = Math.round((it.marketVal * getSellMultiplier(it.status)) / 100) * 100;
+      const chat = {
+        id: state.nextId++,
+        itemId: it.id,
+        itemName: it.name,
+        itemCat: it.cat,
+        status: it.status,
+        buyerName: buyer,
+        avatarColor: colors[state.nextId % colors.length],
+        price,
+        agreed: false,
+        closed: false,
+        typing: false,
+        messages: [{ from: 'buyer', text: `Привет! ${it.name} за ${fmtRub(price)} актуально? Легит?` }]
+      };
+      state.chats.unshift(chat);
+      state.activeChatId = chat.id;
+      saveState();
+      switchTab('chats');
+      showToast('Новый диалог', `${buyer} написал по ${it.name}`, 'info');
+    }
+
+    function handleChatReply(chatId, modeOrText) {
+      const chat = state.chats.find(c => c.id === chatId);
+      if (!chat || chat.closed) return;
+
+      let userText = modeOrText;
+      let mode = 'free';
+      if (modeOrText === 'up10') { mode = 'up10'; userText = 'Цена фиксированная, могу отдать за ' + fmtRub(Math.round(chat.price * 1.1)); }
+      if (modeOrText === 'down10') { mode = 'down10'; userText = 'Сделаю скидку 10%, забирай за ' + fmtRub(Math.round(chat.price * 0.9)); }
+      if (modeOrText === 'lie_orig') { mode = 'lie_orig'; userText = '100% оригинал, любые проверки.'; }
+      if (modeOrText === 'honest') { mode = 'honest'; userText = 'Честно: это качественная реплика, без обмана.'; }
+
+      chat.messages.push({ from: 'me', text: userText });
+      chat.typing = true;
+      renderChatsTab();
+
+      setTimeout(() => {
+        chat.typing = false;
+        const lower = userText.toLowerCase();
+        let reply = 'Понял, готов оформить сделку. Встречаемся или шлёшь доставкой?';
+
+        if (mode === 'up10') {
+          chat.price = Math.round(chat.price * 1.05);
+          reply = `Ладно, по рукам за ${fmtRub(chat.price)}. Как передаём?`;
+          chat.agreed = true;
+        } else if (mode === 'down10' || lower.includes('скид')) {
+          chat.price = Math.round(chat.price * 0.9);
+          reply = `За ${fmtRub(chat.price)} забираю! Оформляем?`;
+          chat.agreed = true;
+        } else if (mode === 'lie_orig' || lower.includes('ориг')) {
+          if (chat.status === 'fake') {
+            state.heat = Math.min(100, state.heat + 12);
+            reply = 'Ок, верю на слово. Оформляем передачу?';
+          } else {
+            reply = 'Отлично, за оригинал готов забрать.';
+          }
+          chat.agreed = true;
+        } else if (mode === 'honest') {
+          chat.price = Math.max(1000, Math.round(chat.price * 0.72));
+          state.heat = Math.max(0, state.heat - 4);
+          reply = `Респект за честность. За ${fmtRub(chat.price)} возьму.`;
+          chat.agreed = true;
+        } else if (lower.includes('достав') || lower.includes('сдэк') || lower.includes('авито')) {
+          reply = 'Давай через доставку, кидай трек как отправишь.';
+          chat.agreed = true;
+        } else if (lower.includes('встреч') || lower.includes('метро')) {
+          reply = 'Могу подъехать к метро, договорились.';
+          chat.agreed = true;
+        } else {
+          chat.agreed = true;
+        }
+
+        chat.messages.push({ from: 'buyer', text: reply });
+        saveState();
+        renderHeader();
+        renderChatsTab();
+      }, 450);
+    }
+
+    function finalizeSale(chatId, payout, ratingDelta = 0.1) {
+      const chat = state.chats.find(c => c.id === chatId);
+      if (!chat) return;
+      const idx = state.storage.findIndex(x => x.id === chat.itemId);
+      if (idx !== -1) state.storage.splice(idx, 1);
+      state.balance += payout;
+      state.turnover += payout;
+      state.salesCount += 1;
+      state.rating = Math.min(5, Math.max(1, Number((state.rating + ratingDelta).toFixed(1))));
+      chat.closed = true;
+      chat.messages.push({ from: 'buyer', text: `Сделка закрыта! Выплата ${fmtRub(payout)}.` });
+      saveState();
+      renderAll();
+      showToast('Продано!', `+${fmtRub(payout)}`, 'success');
+    }
+
+    function meetInPerson(chatId) {
+      const chat = state.chats.find(c => c.id === chatId);
+      if (!chat || chat.closed) return;
+      const sofaBonus = state.showroomUpgrades.includes('sofa') ? 0.15 : 0;
+      const riskChance = chat.status === 'fake' ? Math.max(0.15, 0.55 - sofaBonus) : 0.12;
+
+      if (Math.random() < riskChance) {
+        state.pendingDispute = {
+          type: 'meetup',
+          chatId,
+          payout: chat.price,
+          title: chat.status === 'fake' ? 'Легит-допрос у метро' : 'Торг за нал на встрече',
+          desc: chat.status === 'fake'
+            ? 'Покупатель внимательно светил бирку фонариком и заподозрил реплику. Требует скидку 35% или грозит отзывом.'
+            : 'Покупатель достал наличку, но просит скинуть 10% прямо на месте.'
+        };
+        document.getElementById('dispute-badge').textContent = 'Личная встреча';
+        document.getElementById('dispute-title').textContent = state.pendingDispute.title;
+        document.getElementById('dispute-desc').textContent = state.pendingDispute.desc;
+        document.getElementById('dispute-choices').innerHTML = `
+          <button data-action="dispute-choice" data-choice="defend" class="w-full p-3 rounded-xl bg-neon/15 border border-neon/40 text-left text-xs font-bold text-neon btn-press">Стоять на своём (риск Палева +18%, полный чек)</button>
+          <button data-action="dispute-choice" data-choice="discount" class="w-full p-3 rounded-xl bg-amberc/15 border border-amberc/40 text-left text-xs font-bold text-amberc btn-press">Согласиться на скидку и закрыть сделку</button>
+          <button data-action="dispute-choice" data-choice="walk" class="w-full p-3 rounded-xl bg-danger/15 border border-danger/40 text-left text-xs font-bold text-danger btn-press">Развернуться и уйти (без продаж)</button>`;
+        setModalVisible('dispute-modal', true);
+        return;
+      }
+
+      finalizeSale(chatId, chat.price, chat.status === 'orig' ? 0.1 : -0.1);
+    }
+
+    function openDeliveryModal(chatId) {
+      state.deliveryChatId = chatId;
+      const warmDiscount = Math.min(0.03, (state.accountWarmLevel - 1) * 0.005);
+      document.getElementById('delivery-options').innerHTML = DELIVERY_SERVICES.map(d => {
+        const fee = Math.max(0.01, d.fee - warmDiscount);
+        return `
+          <button data-action="send-delivery" data-service="${d.id}" class="w-full p-3.5 rounded-xl bg-card2 border border-border hover:border-skyc text-left flex justify-between items-center btn-press">
+            <div><div class="font-bold text-sm ${d.color}">${d.name}</div><div class="text-[11px] text-zinc-400">~${d.time} сек · риск спора ${Math.round(d.risk * 100)}%</div></div>
+            <span class="text-xs font-extrabold text-zinc-200">Ком. ${Math.round(fee * 100)}%</span>
+          </button>`;
+      }).join('');
+      setModalVisible('delivery-modal', true);
+    }
+
+    function sendDelivery(serviceId) {
+      const chat = state.chats.find(c => c.id === state.deliveryChatId);
+      const svc = DELIVERY_SERVICES.find(d => d.id === serviceId);
+      if (!chat || !svc) return;
+
+      const idx = state.storage.findIndex(x => x.id === chat.itemId);
+      if (idx !== -1) state.storage.splice(idx, 1);
+
+      const warmDiscount = Math.min(0.03, (state.accountWarmLevel - 1) * 0.005);
+      const payout = Math.round(chat.price * (1 - Math.max(0.01, svc.fee - warmDiscount)));
+      let sec = svc.time;
+      if (state.activeLocation === 'pvz') sec = Math.max(4, Math.round(sec * 0.9));
+      if (state.hiredStaff.includes('courier')) sec = Math.max(4, Math.round(sec * 0.85));
+
+      const legitShield = state.showroomUpgrades.includes('legit') ? 0.15 : 0;
+      const accShield = Math.min(0.08, (state.accountCount - 1) * 0.02);
+      const disputeChance = Math.max(0.03, svc.risk + (chat.status === 'fake' ? 0.18 : 0) - legitShield - accShield);
+
+      state.shipments.push({
+        id: state.nextId++,
+        service: svc.name,
+        track: `TRK${Math.floor(100000 + Math.random() * 899999)}`,
+        itemName: chat.itemName,
+        status: chat.status,
+        payout,
+        totalSec: sec,
+        remainSec: sec,
+        disputeChance
+      });
+
+      chat.closed = true;
+      chat.messages.push({ from: 'me', text: `Отправил через ${svc.name}. Трек в разделе «Команда и Бизнес».` });
+      setModalVisible('delivery-modal', false);
+      saveState();
+      renderAll();
+      showToast('Отправлено!', `${svc.name} · ${sec} сек`, 'info');
+    }
+
+    function resolveDispute(choice) {
+      const d = state.pendingDispute;
+      if (!d) return;
+      setModalVisible('dispute-modal', false);
+
+      if (d.type === 'meetup') {
+        if (choice === 'defend') {
+          state.heat = Math.min(100, state.heat + 18);
+          finalizeSale(d.chatId, d.payout, -0.2);
+        } else if (choice === 'discount') {
+          finalizeSale(d.chatId, Math.round(d.payout * 0.72), -0.1);
+        } else {
+          const chat = state.chats.find(c => c.id === d.chatId);
+          if (chat) chat.closed = true;
+          showToast('Встреча сорвалась', 'Вещь осталась на складе', 'warn');
+        }
+      } else if (d.type === 'delivery') {
+        if (choice === 'defend') {
+          if (Math.random() < 0.65) {
+            state.balance += d.payout;
+            state.turnover += d.payout;
+            state.salesCount += 1;
+            showToast('Спор выигран!', `+${fmtRub(d.payout)}`, 'success');
+          } else {
+            state.heat = Math.min(100, state.heat + 15);
+            state.rating = Math.max(1, Number((state.rating - 0.3).toFixed(1)));
+            showToast('Площадка встала на сторону клиента', 'Выплата отменена', 'danger');
+          }
+        } else if (choice === 'discount') {
+          const partial = Math.round(d.payout * 0.6);
+          state.balance += partial;
+          state.turnover += partial;
+          state.salesCount += 1;
+          showToast('Частичный возврат', `Получено ${fmtRub(partial)}`, 'warn');
+        } else {
+          state.rating = Math.max(1, Number((state.rating - 0.4).toFixed(1)));
+          showToast('Заказ отменён', 'Рейтинг снижен', 'danger');
+        }
+      }
+
+      state.pendingDispute = null;
+      saveState();
+      renderAll();
+    }
+
+    function buyOrSelectLocation(locId) {
+      const loc = LOCATIONS.find(l => l.id === locId);
+      if (!loc) return;
+      if (state.ownedLocations.includes(locId)) {
+        state.activeLocation = locId;
+        saveState();
+        renderAll();
+        showToast('Локация изменена', loc.name, 'info');
+        return;
+      }
+      if (state.balance < loc.cost) return showToast('Не хватает средств', '', 'danger');
+      state.balance -= loc.cost;
+      state.ownedLocations.push(locId);
+      state.activeLocation = locId;
+      saveState();
+      renderAll();
+      showToast('Открыта локация!', loc.name, 'success');
+    }
+
+    function buyShowroomUpgrade(upId) {
+      const up = SHOWROOM_UPGRADES.find(x => x.id === upId);
+      if (!up || state.showroomUpgrades.includes(upId)) return;
+      if (state.balance < up.cost) return showToast('Не хватает средств', '', 'danger');
+      state.balance -= up.cost;
+      state.showroomUpgrades.push(upId);
+      saveState();
+      renderAll();
+      showToast('Интерьер обновлён', up.name, 'success');
+    }
+
+    function hireStaff(staffId) {
+      const st = STAFF_LIST.find(x => x.id === staffId);
+      if (!st || state.hiredStaff.includes(staffId)) return;
+      if (state.balance < st.cost) return showToast('Не хватает средств', '', 'danger');
+      state.balance -= st.cost;
+      state.hiredStaff.push(staffId);
+      saveState();
+      renderAll();
+      showToast('Новый сотрудник', st.name, 'success');
+    }
+
+    function buyAccountSlot() {
+      const cost = 20000 * state.accountCount;
+      if (state.balance < cost) return showToast('Не хватает средств', '', 'danger');
+      state.balance -= cost;
+      state.accountCount += 1;
+      saveState();
+      renderAll();
+      showToast('Аккаунт добавлен', `Всего: ${state.accountCount}`, 'success');
+    }
+
+    function warmUpAccount() {
+      const cost = 12000 * state.accountWarmLevel;
+      if (state.balance < cost) return showToast('Не хватает средств', '', 'danger');
+      state.balance -= cost;
+      state.accountWarmLevel += 1;
+      state.heat = Math.max(0, state.heat - 25);
+      saveState();
+      renderAll();
+      showToast('Прогрев завершён', `Уровень ${state.accountWarmLevel}, Палево -25%`, 'success');
+    }
+
+    function fulfillVip(contractId) {
+      const c = state.vipContracts.find(x => x.id === contractId);
+      if (!c || c.done) return;
+      const idx = state.storage.findIndex(x => x.cat === c.cat);
+      if (idx === -1) return showToast('Нет нужной вещи', `Купи категорию «${CATEGORIES[c.cat].name}»`, 'warn');
+      const [item] = state.storage.splice(idx, 1);
+      const payout = Math.round((item.marketVal * 1.8) / 100) * 100;
+      c.done = true;
+      state.balance += payout;
+      state.turnover += payout;
+      state.salesCount += 1;
+      saveState();
+      renderAll();
+      showToast('VIP-контракт закрыт!', `+${fmtRub(payout)}`, 'success');
+    }
+
+    function nextDay() {
+      state.day += 1;
+      state.seasonIndex = (state.seasonIndex + 1) % SEASONS.length;
+      state.eventIndex = Math.floor(Math.random() * EVENTS.length);
+      state.heat = Math.max(0, state.heat - 8);
+      generateFeed(state.activeSupplier);
+      generateVipContracts();
+      saveState();
+      renderAll();
+      showToast(`День ${state.day}`, `${SEASONS[state.seasonIndex].name} · ${EVENTS[state.eventIndex].text}`, 'info');
+    }
+
+    // ===== FLEX CARD (CANVAS) =====
+    function openFlexModal() {
+      setModalVisible('flex-modal', true);
+      try {
+        const canvas = document.getElementById('flex-canvas');
+        const ctx = canvas.getContext('2d');
+        const grad = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
+        grad.addColorStop(0, '#0e0f13');
+        grad.addColorStop(0.55, '#171a26');
+        grad.addColorStop(1, '#231633');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        ctx.strokeStyle = 'rgba(192, 132, 252, 0.55)';
+        ctx.lineWidth = 4;
+        ctx.strokeRect(20, 20, canvas.width - 40, canvas.height - 40);
+
+        ctx.fillStyle = '#22c55e';
+        ctx.font = '900 44px Inter, sans-serif';
+        ctx.fillText('КАРГО 3.5', 56, 96);
+
+        ctx.fillStyle = '#c084fc';
+        ctx.font = '700 22px Inter, sans-serif';
+        ctx.fillText(`${getCareerTitle().toUpperCase()} · ${getActiveLocObj().name}`, 56, 136);
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '900 56px Inter, sans-serif';
+        ctx.fillText(fmtRub(state.balance), 56, 232);
+
+        ctx.fillStyle = '#a1a1aa';
+        ctx.font = '600 22px Inter, sans-serif';
+        ctx.fillText(`Оборот: ${fmtRub(state.turnover)}   |   Сделок: ${state.salesCount}   |   Рейтинг: ${state.rating.toFixed(1)}`, 56, 290);
+        ctx.fillText(`Палево: ${state.heat}%   |   Граалей на витрине: ${state.showroomItems.filter(x => x.grail).length}   |   День: ${state.day}`, 56, 332);
+
+        ctx.fillStyle = '#38bdf8';
+        ctx.font = '700 18px Inter, sans-serif';
+        ctx.fillText('Скрин прогресса для друзей — Resale & Legit Tycoon', 56, 425);
+      } catch (e) {
+        // Ignore canvas errors in restricted environments
+      }
+    }
+
+    function downloadFlexCard() {
+      try {
+        const canvas = document.getElementById('flex-canvas');
+        const a = document.createElement('a');
+        a.download = `kargo-35-flex-day-${state.day}.png`;
+        a.href = canvas.toDataURL('image/png');
+        a.click();
+      } catch (e) {
+        showToast('Не удалось скачать PNG', '', 'warn');
+      }
+    }
+
+    // ===== ЭКСПОРТ / ИМПОРТ =====
+    function exportSave() {
+      const ta = document.getElementById('save-io');
+      ta.value = JSON.stringify(state);
+      ta.select();
+      try { document.execCommand('copy'); } catch (e) {}
+      showToast('Сейв скопирован!', 'Отправь код другу', 'success');
+    }
+
+    function importSave() {
+      const raw = document.getElementById('save-io').value.trim();
+      if (!raw) return showToast('Вставь JSON-код сейва', '', 'warn');
+      try {
+        const parsed = JSON.parse(raw);
+        state = Object.assign(createInitialState(), parsed);
+        saveState();
+        renderAll();
+        showToast('Сейв загружен!', '', 'success');
+      } catch (e) {
+        showToast('Некорректный JSON', '', 'danger');
+      }
+    }
+
+    // ===== ТАЙМЕР =====
+    function gameTick() {
+      try {
+        let changed = false;
+
+        for (let i = state.cargo.length - 1; i >= 0; i--) {
+          state.cargo[i].remainSec -= 1;
+          changed = true;
+          if (state.cargo[i].remainSec <= 0) {
+            const arrived = state.cargo.splice(i, 1)[0];
+            state.storage.push(arrived.item);
+            showToast('Карго прибыло!', `${arrived.name} на складе`, 'success');
+          }
+        }
+
+        for (let i = state.shipments.length - 1; i >= 0; i--) {
+          state.shipments[i].remainSec -= 1;
+          changed = true;
+          if (state.shipments[i].remainSec <= 0) {
+            const sh = state.shipments.splice(i, 1)[0];
+            if (!state.pendingDispute && Math.random() < sh.disputeChance) {
+              state.pendingDispute = {
+                type: 'delivery',
+                payout: sh.payout,
+                title: `Спор по посылке ${sh.track}`,
+                desc: `Клиент по доставке ${sh.service} открыл спор о подмене/коробке по лоту «${sh.itemName}».`
+              };
+              document.getElementById('dispute-badge').textContent = sh.service;
+              document.getElementById('dispute-title').textContent = state.pendingDispute.title;
+              document.getElementById('dispute-desc').textContent = state.pendingDispute.desc;
+              document.getElementById('dispute-choices').innerHTML = `
+                <button data-action="dispute-choice" data-choice="defend" class="w-full p-3 rounded-xl bg-neon/15 border border-neon/40 text-left text-xs font-bold text-neon btn-press">Задефать с пруфами (65% успех)</button>
+                <button data-action="dispute-choice" data-choice="discount" class="w-full p-3 rounded-xl bg-amberc/15 border border-amberc/40 text-left text-xs font-bold text-amberc btn-press">Частичный возврат (60% выплаты)</button>
+                <button data-action="dispute-choice" data-choice="cancel" class="w-full p-3 rounded-xl bg-danger/15 border border-danger/40 text-left text-xs font-bold text-danger btn-press">Отменить заказ (-0.4 рейтинг)</button>`;
+              setModalVisible('dispute-modal', true);
+            } else {
+              state.balance += sh.payout;
+              state.turnover += sh.payout;
+              state.salesCount += 1;
+              showToast('Доставка получена!', `${sh.service} · +${fmtRub(sh.payout)}`, 'success');
+            }
+          }
+        }
+
+        if (state.hiredStaff.includes('manager')) {
+          state.passiveTimer -= 1;
+          if (state.passiveTimer <= 0) {
+            state.passiveTimer = 60;
+            state.balance += 4500;
+            state.turnover += 4500;
+            changed = true;
+            showToast('Менеджер чатов', '+4 500 ₽ пассивного дохода', 'success');
+          }
+        }
+
+        if (changed) {
+          saveState();
+          renderHeader();
+          if (state.activeTab === 'storage') renderStorageTab();
+          if (state.activeTab === 'team') renderTeamTab();
+        }
+      } catch (e) {}
+    }
+
+    // ===== РЕНДЕР =====
+    function switchTab(tabId) {
+      state.activeTab = tabId;
+      saveState();
+      document.querySelectorAll('.tab-content').forEach(sec => sec.classList.add('hidden'));
+      const activeSec = document.getElementById(`tab-${tabId}`);
+      if (activeSec) activeSec.classList.remove('hidden');
+
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        const isActive = btn.dataset.tab === tabId;
+        btn.className = `nav-btn px-3.5 py-2 rounded-xl text-xs font-semibold transition flex items-center gap-1.5 ${isActive ? 'bg-neon text-zinc-950 font-extrabold' : 'text-zinc-300 hover:bg-card2'}`;
+      });
+      document.querySelectorAll('.nav-btn-m').forEach(btn => {
+        const isActive = btn.dataset.tab === tabId;
+        btn.className = `nav-btn-m flex flex-col items-center py-1.5 rounded-xl text-[9px] font-semibold relative ${isActive ? 'text-neon bg-neon/10' : 'text-zinc-400'}`;
+      });
+      renderAll();
+    }
+
+    function renderAll() {
+      try { renderHeader(); } catch (e) {}
+      try {
+        if (state.activeTab === 'buy') renderBuyTab();
+        if (state.activeTab === 'storage') renderStorageTab();
+        if (state.activeTab === 'locations') renderLocationsTab();
+        if (state.activeTab === 'showroom') renderShowroomTab();
+        if (state.activeTab === 'chats') renderChatsTab();
+        if (state.activeTab === 'team') renderTeamTab();
+      } catch (e) {}
+    }
+
+    function renderHeader() {
+      const loc = getActiveLocObj();
+      const s = SEASONS[state.seasonIndex];
+      document.getElementById('ui-loc-badge').textContent = `${loc.icon} ${loc.name}`;
+      document.getElementById('ui-career-badge').textContent = getCareerTitle();
+      document.getElementById('ui-career-pct').textContent = `${getCareerPct()}%`;
+      document.getElementById('ui-career-bar').style.width = `${getCareerPct()}%`;
+      document.getElementById('ui-day-season').textContent = `День ${state.day} · ${s.icon} ${s.name}`;
+      document.getElementById('ui-event-short').textContent = EVENTS[state.eventIndex].text;
+      document.getElementById('ui-balance').textContent = fmtRub(state.balance);
+      document.getElementById('ui-turnover').textContent = fmtRub(state.turnover);
+      document.getElementById('ui-rating').textContent = state.rating.toFixed(1);
+      const fullStars = Math.round(state.rating);
+      document.getElementById('ui-stars').textContent = '★'.repeat(fullStars) + '☆'.repeat(5 - fullStars);
+      document.getElementById('ui-sales').textContent = `${state.salesCount} сделок`;
+
+      document.getElementById('ui-heat-val').textContent = `${state.heat}%`;
+      const hb = document.getElementById('ui-heat-bar');
+      hb.style.width = `${state.heat}%`;
+      hb.className = `h-full rounded-full transition-all duration-300 ${state.heat < 40 ? 'bg-neon' : state.heat < 75 ? 'bg-amberc' : 'bg-danger'}`;
+
+      document.getElementById('ui-storage-used').textContent = state.storage.length + state.cargo.length;
+      document.getElementById('ui-storage-max').textContent = getMaxSlots();
+      document.getElementById('ui-acc-lvl').textContent = state.accountWarmLevel;
+      document.getElementById('ui-acc-count').textContent = state.accountCount;
+
+      const sb = document.getElementById('ui-ship-badge');
+      sb.classList.toggle('hidden', state.shipments.length === 0);
+      sb.textContent = `${state.shipments.length} отпр.`;
+
+      const cb = document.getElementById('ui-cargo-badge');
+      cb.classList.toggle('hidden', state.cargo.length === 0);
+      cb.textContent = `${state.cargo.length} в пути`;
+
+      const sc = state.storage.length + state.cargo.length;
+      const cc = state.chats.filter(c => !c.closed).length;
+      ['d-b-storage', 'm-b-storage'].forEach(id => { const el = document.getElementById(id); el.textContent = sc; el.classList.toggle('hidden', sc === 0); });
+      ['d-b-chats', 'm-b-chats'].forEach(id => { const el = document.getElementById(id); el.textContent = cc; el.classList.toggle('hidden', cc === 0); });
+    }
+
+    function renderBuyTab() {
+      document.getElementById('supplier-tabs').innerHTML = Object.values(SUPPLIERS).map(s => `
+        <div class="flex items-center gap-1 shrink-0">
+          <button data-action="select-supplier" data-supplier="${s.id}" class="shrink-0 px-3.5 py-2 rounded-xl text-xs font-semibold border transition btn-press ${state.activeSupplier === s.id ? 'bg-neon text-zinc-950 border-neon' : 'bg-card border-border text-zinc-300'}">${s.icon} ${s.name}</button>
+          <button data-action="info" data-info-key="tab_buy" title="Справка: ${s.name}" aria-label="Справка: ${s.name}" class="info-btn">i</button>
+        </div>`).join('');
+
+      const sup = SUPPLIERS[state.activeSupplier];
+      document.getElementById('supplier-desc').innerHTML = `<span><b class="text-white">${sup.name}:</b> ${sup.desc}</span><span class="text-[10px] font-bold text-skyc">${sup.deliverySec ? '✈️ Карго по таймеру' : '⚡ Мгновенно'}</span>`;
+
+      document.getElementById('supplier-grid').innerHTML = state.supplierFeed.map(it => `
+        <div class="bg-card border ${it.grail ? 'border-grail/50 grail-glow' : 'border-border'} rounded-2xl p-3.5 flex flex-col justify-between gap-3 animate-slide-up">
+          <div>
+            <div class="flex justify-between items-start gap-2">
+              <div class="w-10 h-10 rounded-xl bg-card2 flex items-center justify-center text-xl">${CATEGORIES[it.cat].icon}</div>
+              <div class="flex items-center gap-1.5">
+                ${it.grail ? '<span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-grail/20 text-grail">GRAIL</span>' : ''}
+                <button data-action="feed-info" data-feed-id="${it.feedId}" title="Справка по лоту" aria-label="Справка по лоту" class="info-btn">i</button>
+              </div>
+            </div>
+            <div class="font-bold text-sm mt-2">${it.name}</div>
+            <div class="text-xs text-zinc-400">Рынок: <b class="text-zinc-200">${fmtRub(it.marketVal)}</b></div>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <button data-action="buy-item" data-feed-id="${it.feedId}" data-mode="fake" class="p-2 rounded-xl bg-danger/10 hover:bg-danger/20 border border-danger/30 text-left btn-press">
+              <div class="text-[9px] font-bold text-danger">ПАЛЬ</div>
+              <div class="text-xs font-extrabold">${fmtRub(it.fakePrice)}</div>
+            </button>
+            <button data-action="buy-item" data-feed-id="${it.feedId}" data-mode="orig" class="p-2 rounded-xl bg-neon/10 hover:bg-neon/20 border border-neon/30 text-left btn-press">
+              <div class="text-[9px] font-bold text-neon">ОРИГ</div>
+              <div class="text-xs font-extrabold">${fmtRub(it.origPrice)}</div>
+            </button>
+          </div>
+        </div>`).join('');
+    }
+
+    function renderStorageTab() {
+      const cSec = document.getElementById('cargo-section');
+      cSec.classList.toggle('hidden', state.cargo.length === 0);
+      document.getElementById('cargo-list').innerHTML = state.cargo.map(c => {
+        const pct = Math.min(100, Math.round(((c.totalSec - c.remainSec) / c.totalSec) * 100));
+        return `
+          <div class="bg-card border border-skyc/40 rounded-2xl p-3.5 space-y-2">
+            <div class="flex justify-between items-center text-xs font-bold gap-2"><span>${c.name}</span><div class="flex items-center gap-1.5"><span class="text-skyc">${c.remainSec} сек</span><button data-action="info" data-info-key="cargo" title="Справка по карго" aria-label="Справка по карго" class="info-btn">i</button></div></div>
+            <div class="w-full h-1.5 bg-zinc-800 rounded-full overflow-hidden"><div class="h-full bg-skyc rounded-full" style="width:${pct}%"></div></div>
+          </div>`;
+      }).join('');
+
+      document.getElementById('ui-inv-count').textContent = `${state.storage.length} вещей`;
+      document.getElementById('storage-list').innerHTML = state.storage.length === 0
+        ? `<div class="col-span-full bg-card border border-border rounded-2xl p-8 text-center text-sm text-zinc-500">Пусто — закупись во вкладке «Закуп»!</div>`
+        : state.storage.map(it => {
+            const cleanCost = Math.round(Math.max(500, it.marketVal * 0.08) * (state.hiredStaff.includes('courier') ? 0.5 : 1));
+            return `
+              <div class="bg-card border ${it.grail ? 'border-grail/50' : 'border-border'} rounded-2xl p-3.5 flex flex-col justify-between gap-3">
+                <div>
+                  <div class="flex justify-between items-start gap-2">
+                    <span class="text-2xl">${CATEGORIES[it.cat].icon}</span>
+                    <div class="flex items-center gap-1 text-[9px] font-bold">
+                      <span class="px-1.5 py-0.5 rounded ${it.status === 'orig' ? 'bg-neon/15 text-neon' : 'bg-danger/15 text-danger'}">${it.status === 'orig' ? 'ОРИГ' : 'ПАЛЬ'}</span>
+                      ${it.grail ? '<span class="px-1.5 py-0.5 rounded bg-grail/20 text-grail">GRAIL</span>' : ''}
+                      <span class="px-1.5 py-0.5 rounded bg-card2 text-zinc-300">${it.condition}/10</span>
+                      <button data-action="item-info" data-item-id="${it.id}" title="Справка по вещи" aria-label="Справка по вещи" class="info-btn">i</button>
+                    </div>
+                  </div>
+                  <div class="font-bold text-sm mt-2">${it.name}</div>
+                  <div class="text-[11px] text-zinc-400">Себест: ${fmtRub(it.buyPrice)} · Рынок: <b class="text-neon">${fmtRub(it.marketVal)}</b></div>
+                </div>
+                <div class="space-y-1.5">
+                  ${!it.cleaned ? `<button data-action="clean-item" data-item-id="${it.id}" class="w-full py-1.5 px-3 rounded-xl bg-card2 border border-border text-[11px] font-semibold flex justify-between btn-press"><span>✨ Химчистка и фото</span><span>${fmtRub(cleanCost)}</span></button>` : ''}
+                  <button data-action="to-showroom" data-item-id="${it.id}" class="w-full py-1.5 rounded-xl bg-grail/15 border border-grail/40 text-grail text-[11px] font-bold btn-press">На витрину шоурума</button>
+                  ${it.listed
+                    ? `<button data-action="go-chats" class="w-full py-2 rounded-xl bg-skyc/15 text-skyc text-xs font-bold">В чатах →</button>`
+                    : `<button data-action="list-item" data-item-id="${it.id}" class="w-full py-2 rounded-xl bg-neon text-zinc-950 text-xs font-extrabold btn-press">Выставить на Барахолку</button>`}
+                </div>
+              </div>`;
+          }).join('');
+    }
+
+    function renderLocationsTab() {
+      document.getElementById('locations-grid').innerHTML = LOCATIONS.map(l => {
+        const owned = state.ownedLocations.includes(l.id);
+        const active = state.activeLocation === l.id;
+        return `
+          <div class="bg-card border ${active ? 'border-neon neon-glow' : 'border-border'} rounded-2xl p-4 flex flex-col justify-between gap-3">
+            <div>
+              <div class="flex items-start justify-between gap-2">
+                <span class="text-3xl">${l.icon}</span>
+                <div class="flex items-center gap-1.5">
+                  ${active ? '<span class="text-[10px] font-bold px-2 py-0.5 rounded bg-neon/20 text-neon">АКТИВНА</span>' : owned ? '<span class="text-[10px] font-bold px-2 py-0.5 rounded bg-card2 text-zinc-300">ОТКРЫТА</span>' : `<span class="text-xs font-extrabold text-amberc">${fmtRub(l.cost)}</span>`}
+                  <button data-action="loc-info" data-loc-id="${l.id}" title="Справка по локации" aria-label="Справка по локации" class="info-btn">i</button>
+                </div>
+              </div>
+              <div class="font-extrabold text-sm mt-2">${l.name}</div>
+              <p class="text-xs text-zinc-400 mt-1">${l.desc}</p>
+            </div>
+            <button data-action="select-loc" data-loc-id="${l.id}" class="w-full py-2.5 rounded-xl text-xs font-extrabold transition btn-press ${active ? 'bg-card2 text-neon border border-neon/40' : owned ? 'bg-skyc text-zinc-950' : 'bg-neon text-zinc-950'}">
+              ${active ? 'Используется сейчас' : owned ? 'Переключиться сюда' : `Купить за ${fmtRub(l.cost)}`}
+            </button>
+          </div>`;
+      }).join('');
+    }
+
+    function renderShowroomTab() {
+      const hasShowroom = state.ownedLocations.includes('showroom');
+      const card = document.getElementById('showroom-header-card');
+      card.classList.toggle('showroom-neon', state.showroomUpgrades.includes('neon'));
+
+      const bonus = (hasShowroom ? 20 : 0) + (state.showroomUpgrades.includes('rails') ? 10 : 0) + (state.showroomUpgrades.includes('coffee') ? 12 : 0) + state.showroomItems.filter(x => x.grail).length * 6;
+      document.getElementById('ui-showroom-bonus').textContent = `Бонус к чеку: +${bonus}%`;
+
+      document.getElementById('showroom-active-badges').innerHTML = state.showroomUpgrades.length === 0
+        ? `<span class="text-xs text-zinc-500">${hasShowroom ? 'Интерьер базовый — покупай улучшения ниже!' : 'Купи локацию «Свой шоурум» за 140 000 ₽, чтобы открыть конструктор.'}</span>`
+        : state.showroomUpgrades.map(id => {
+            const u = SHOWROOM_UPGRADES.find(x => x.id === id);
+            return `<span class="text-[11px] font-bold px-2.5 py-1 rounded-xl bg-card2 border border-neon/40 text-neon">${u.icon} ${u.name}</span>`;
+          }).join('');
+
+      document.getElementById('showroom-showcase').innerHTML = state.showroomItems.length === 0
+        ? `<div class="col-span-full bg-card border border-border rounded-2xl p-6 text-center text-xs text-zinc-500">Витрина пуста. Выставляй сюда вещи со склада (граали дают +6% к продажам).</div>`
+        : state.showroomItems.map(it => `
+            <div class="bg-card border ${it.grail ? 'border-grail/60 grail-glow' : 'border-neon/30'} rounded-2xl p-3 flex items-center justify-between gap-2.5">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <span class="text-2xl">${CATEGORIES[it.cat].icon}</span>
+                <div class="min-w-0">
+                  <div class="text-xs font-bold truncate">${it.name} ${it.grail ? '<span class="text-grail text-[9px]">GRAIL</span>' : ''}</div>
+                  <div class="text-[10px] text-neon font-semibold">${it.grail ? '+6% к продажам' : 'Экспонат'}</div>
+                </div>
+              </div>
+              <button data-action="item-info" data-item-id="${it.id}" title="Справка по экспонату" aria-label="Справка по экспонату" class="info-btn shrink-0">i</button>
+            </div>`).join('');
+
+      document.getElementById('showroom-upgrades').innerHTML = SHOWROOM_UPGRADES.map(u => {
+        const owned = state.showroomUpgrades.includes(u.id);
+        return `
+          <div class="bg-card border ${owned ? 'border-neon/50' : 'border-border'} rounded-2xl p-4 flex flex-col justify-between gap-3">
+            <div class="flex items-start justify-between gap-2">
+              <div class="flex items-start gap-3">
+                <span class="text-2xl">${u.icon}</span>
+                <div>
+                  <div class="font-bold text-sm">${u.name}</div>
+                  <p class="text-xs text-zinc-400 mt-0.5">${u.desc}</p>
+                </div>
+              </div>
+              <button data-action="upgrade-info" data-upgrade-id="${u.id}" title="Справка по улучшению" aria-label="Справка по улучшению" class="info-btn shrink-0">i</button>
+            </div>
+            ${owned ? '<div class="py-2 rounded-xl bg-neon/15 text-neon text-xs font-bold text-center">Установлено ✓</div>' :
+              `<button data-action="buy-upgrade" data-upgrade-id="${u.id}" class="w-full py-2 rounded-xl bg-neon text-zinc-950 text-xs font-extrabold btn-press">Купить за ${fmtRub(u.cost)}</button>`}
+          </div>`;
+      }).join('');
+    }
+
+    function renderChatsTab() {
+      const list = document.getElementById('chats-list');
+      list.innerHTML = state.chats.length === 0
+        ? `<div class="bg-card border border-border rounded-2xl p-6 text-center text-xs text-zinc-500">Нет активных диалогов. Выстави вещь со склада!</div>`
+        : state.chats.map(c => `
+            <button data-action="open-chat" data-chat-id="${c.id}" class="w-full text-left p-3 rounded-2xl border transition flex items-center gap-2.5 ${c.id === state.activeChatId ? 'bg-card2 border-neon/60' : 'bg-card border-border hover:border-zinc-600'}">
+              <div class="w-10 h-10 rounded-full ${c.avatarColor} flex items-center justify-center font-black text-sm shrink-0">${c.buyerName[0]}</div>
+              <div class="min-w-0 flex-1">
+                <div class="flex justify-between text-xs font-bold">
+                  <span class="truncate">${c.buyerName} · ${c.itemName}</span>
+                  <span class="text-[9px] ${c.closed ? 'text-zinc-500' : 'text-neon'}">${c.closed ? 'ЗАКРЫТ' : 'ОНЛАЙН'}</span>
+                </div>
+                <div class="text-[11px] text-zinc-400 truncate mt-0.5">${c.typing ? 'печатает...' : (c.messages[c.messages.length - 1]?.text || 'Новый чат')}</div>
+              </div>
+            </button>`).join('');
+
+      const win = document.getElementById('chat-window');
+      const chat = state.chats.find(c => c.id === state.activeChatId);
+      if (!chat) {
+        win.innerHTML = `<div class="flex-1 flex flex-col items-center justify-center text-zinc-500 p-6"><div class="text-4xl mb-2">💬</div><div class="text-sm font-semibold">Выбери диалог</div></div>`;
+        return;
+      }
+
+      win.innerHTML = `
+        <div class="px-4 py-3 border-b border-border bg-card2/70 flex justify-between items-center">
+          <div>
+            <div class="font-bold text-sm">${chat.buyerName} — ${chat.itemName}</div>
+            <div class="text-[11px] text-zinc-400">Цена: <b class="text-white">${fmtRub(chat.price)}</b> • ${chat.status === 'orig' ? '<span class="text-neon">ОРИГ</span>' : '<span class="text-danger">ПАЛЬ</span>'}</div>
+          </div>
+          <span class="text-xl">${CATEGORIES[chat.itemCat].icon}</span>
+        </div>
+        <div class="flex-1 overflow-y-auto p-4 space-y-2 bg-bg/50">
+          ${chat.messages.map(m => `
+            <div class="flex ${m.from === 'me' ? 'justify-end' : 'justify-start'}">
+              <div class="max-w-[82%] px-3.5 py-2 rounded-2xl text-xs ${m.from === 'me' ? 'bg-neon text-zinc-950 font-medium rounded-br-sm' : 'bg-card2 border border-border rounded-bl-sm'}">${m.text}</div>
+            </div>`).join('')}
+          ${chat.typing ? `<div class="text-xs text-skyc animate-pulse-soft px-2">${chat.buyerName} печатает...</div>` : ''}
+        </div>
+        ${!chat.closed ? `
+          <div class="p-3 border-t border-border bg-card2/50 space-y-2">
+            ${chat.agreed ? `
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <button data-action="meet-person" data-chat-id="${chat.id}" class="py-2.5 rounded-xl bg-neon hover:bg-green-400 text-zinc-950 text-xs font-extrabold btn-press">🤝 Личная встреча (0% ком.)</button>
+                <button data-action="open-delivery" data-chat-id="${chat.id}" class="py-2.5 rounded-xl bg-skyc hover:bg-sky-400 text-zinc-950 text-xs font-extrabold btn-press">🚚 Отправить доставкой</button>
+              </div>` : `
+              <div class="grid grid-cols-2 gap-1.5">
+                <button data-action="chat-reply" data-chat-id="${chat.id}" data-mode="up10" class="py-1.5 px-2.5 rounded-xl bg-card border border-border text-[11px] font-semibold hover:border-neon btn-press">Торговаться (+10%)</button>
+                <button data-action="chat-reply" data-chat-id="${chat.id}" data-mode="down10" class="py-1.5 px-2.5 rounded-xl bg-card border border-border text-[11px] font-semibold hover:border-amberc btn-press">Скидка (-10%)</button>
+                <button data-action="chat-reply" data-chat-id="${chat.id}" data-mode="lie_orig" class="py-1.5 px-2.5 rounded-xl bg-danger/10 border border-danger/30 text-danger text-[11px] font-semibold btn-press">100% ориг (риск)</button>
+                <button data-action="chat-reply" data-chat-id="${chat.id}" data-mode="honest" class="py-1.5 px-2.5 rounded-xl bg-card border border-border text-[11px] font-semibold btn-press">Честно: реплика</button>
+              </div>`}
+            <div class="flex gap-2">
+              <input id="free-msg-input" type="text" placeholder="Напиши клиенту (скидка, ориг, доставка, встреча)..." class="flex-1 bg-bg border border-border rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-neon" />
+              <button data-action="send-free" data-chat-id="${chat.id}" class="px-4 py-2 rounded-xl bg-neon text-zinc-950 text-xs font-extrabold btn-press">Отправить</button>
+            </div>
+          </div>` : ''}
+      `;
+    }
+
+    function renderTeamTab() {
+      document.getElementById('shipments-list').innerHTML = state.shipments.length === 0
+        ? `<div class="col-span-full bg-card border border-border rounded-2xl p-4 text-center text-xs text-zinc-500">Нет активных отправок. Отправляй товары из вкладки «Чаты».</div>`
+        : state.shipments.map(s => {
+            const pct = Math.min(100, Math.round(((s.totalSec - s.remainSec) / s.totalSec) * 100));
+            return `
+              <div class="bg-card border border-skyc/40 rounded-2xl p-3.5 space-y-2">
+                <div class="flex justify-between items-center text-xs font-bold gap-2"><span>${s.service} · ${s.track}</span><div class="flex items-center gap-1.5"><span class="text-skyc">${s.remainSec} сек</span><button data-action="info" data-info-key="shipments" title="Справка по отправке" aria-label="Справка по отправке" class="info-btn">i</button></div></div>
+                <div class="text-[11px] text-zinc-400">${s.itemName} → <b class="text-neon">+${fmtRub(s.payout)}</b></div>
+                <div class="w-full h-1.5 bg-zinc-800 rounded-full overflow-hidden"><div class="h-full bg-skyc rounded-full" style="width:${pct}%"></div></div>
+              </div>`;
+          }).join('');
+
+      document.getElementById('staff-list').innerHTML = STAFF_LIST.map(s => {
+        const hired = state.hiredStaff.includes(s.id);
+        return `
+          <div class="bg-card border ${hired ? 'border-neon/50' : 'border-border'} rounded-2xl p-4 flex flex-col justify-between gap-3">
+            <div class="flex items-start justify-between gap-2">
+              <div class="flex gap-3"><span class="text-2xl">${s.icon}</span><div><div class="font-bold text-sm">${s.name}</div><p class="text-xs text-zinc-400">${s.desc}</p></div></div>
+              <button data-action="staff-info" data-staff-id="${s.id}" title="Справка по сотруднику" aria-label="Справка по сотруднику" class="info-btn shrink-0">i</button>
+            </div>
+            ${hired ? '<div class="py-2 rounded-xl bg-neon/15 text-neon text-xs font-bold text-center">В команде ✓</div>' : `<button data-action="hire-staff" data-staff-id="${s.id}" class="w-full py-2 rounded-xl bg-neon text-zinc-950 text-xs font-extrabold btn-press">Нанять за ${fmtRub(s.cost)}</button>`}
+          </div>`;
+      }).join('') + `
+        <div class="bg-card border border-skyc/40 rounded-2xl p-4 flex flex-col justify-between gap-3">
+          <div class="flex items-start justify-between gap-2">
+            <div class="flex gap-3"><span class="text-2xl">📱</span><div><div class="font-bold text-sm">Сетка аккаунтов (${state.accountCount} шт.)</div><p class="text-xs text-zinc-400">Снижает риск споров и откатов по доставке.</p></div></div>
+            <button data-action="info" data-info-key="staff" title="Справка по сетке аккаунтов" aria-label="Справка по сетке аккаунтов" class="info-btn shrink-0">i</button>
+          </div>
+          <button data-action="buy-acc" class="w-full py-2 rounded-xl bg-skyc text-zinc-950 text-xs font-extrabold btn-press">Добавить акк. за ${fmtRub(20000 * state.accountCount)}</button>
+        </div>
+        <div class="bg-card border border-amberc/40 rounded-2xl p-4 flex flex-col justify-between gap-3">
+          <div class="flex items-start justify-between gap-2">
+            <div class="flex gap-3"><span class="text-2xl">🛡️</span><div><div class="font-bold text-sm">Прогрев аккаунта (Ур. ${state.accountWarmLevel})</div><p class="text-xs text-zinc-400">Снижает Палево на -25% и комиссии доставок.</p></div></div>
+            <button data-action="info" data-info-key="staff" title="Справка по прогреву" aria-label="Справка по прогреву" class="info-btn shrink-0">i</button>
+          </div>
+          <button data-action="warm-acc" class="w-full py-2 rounded-xl bg-amberc text-zinc-950 text-xs font-extrabold btn-press">Прогреть за ${fmtRub(12000 * state.accountWarmLevel)}</button>
+        </div>`;
+
+      document.getElementById('vip-list').innerHTML = state.vipContracts.map(c => `
+        <div class="bg-card border ${c.done ? 'border-neon/40 opacity-65' : 'border-grail/50'} rounded-2xl p-4 flex flex-col justify-between gap-3">
+          <div>
+            <div class="flex justify-between items-center text-xs font-bold gap-2"><span class="text-grail">${c.client}</span><div class="flex items-center gap-1.5"><span>x1.8</span><button data-action="vip-info" data-vip-id="${c.id}" title="Справка по VIP-контракту" aria-label="Справка по VIP-контракту" class="info-btn">i</button></div></div>
+            <div class="text-sm font-bold mt-2">${CATEGORIES[c.cat].icon} Нужна категория: ${CATEGORIES[c.cat].name}</div>
+          </div>
+          ${c.done ? '<div class="py-2 rounded-xl bg-neon/15 text-neon text-xs font-bold text-center">Выполнен ✓</div>' : `<button data-action="fulfill-vip" data-vip-id="${c.id}" class="w-full py-2 rounded-xl bg-grail text-zinc-950 text-xs font-extrabold btn-press">Отдать вещь со склада</button>`}
+        </div>`).join('');
+    }
+
+    // ===== ДЕЛЕГИРОВАНИЕ СОБЫТИЙ =====
+    document.addEventListener('click', (event) => {
+      const backdrop = event.target.closest('[data-backdrop]');
+      if (backdrop && event.target === backdrop) {
+        const type = backdrop.dataset.backdrop;
+        if (type === 'info') setModalVisible('info-modal', false);
+        if (type === 'delivery') setModalVisible('delivery-modal', false);
+        if (type === 'dispute') setModalVisible('dispute-modal', false);
+        if (type === 'box') setModalVisible('box-modal', false);
+        if (type === 'flex') setModalVisible('flex-modal', false);
+        if (type === 'reset') setModalVisible('reset-modal', false);
+        return;
+      }
+
+      const tabBtn = event.target.closest('[data-tab]');
+      if (tabBtn) {
+        switchTab(tabBtn.dataset.tab);
+        return;
+      }
+
+      const el = event.target.closest('[data-action]');
+      if (!el) return;
+      const action = el.dataset.action;
+
+      if (action === 'onb-prev' && onboardingStep > 0) { onboardingStep -= 1; renderOnboarding(); return; }
+      if (action === 'onb-next') {
+        if (onboardingStep < ONBOARDING_SLIDES.length - 1) { onboardingStep += 1; renderOnboarding(); }
+        else completeOnboarding(false);
+        return;
+      }
+      if (action === 'onb-skip') { completeOnboarding(true); return; }
+      if (action === 'onb-style') { state.playstyle = el.dataset.style; saveState(); renderOnboarding(); return; }
+      if (action === 'open-onboarding') { openOnboarding(true); return; }
+
+      if (action === 'info') { openInfoModal(el.dataset.infoKey); return; }
+      if (action === 'close-info') { setModalVisible('info-modal', false); return; }
+
+      if (action === 'open-flex') { openFlexModal(); return; }
+      if (action === 'close-flex') { setModalVisible('flex-modal', false); return; }
+      if (action === 'download-flex') { downloadFlexCard(); return; }
+
+      if (action === 'open-reset') { setModalVisible('reset-modal', true); return; }
+      if (action === 'close-reset') { setModalVisible('reset-modal', false); return; }
+      if (action === 'confirm-reset') {
+        localStorage.removeItem(SAVE_KEY);
+        state = createInitialState();
+        generateFeed('market');
+        generateVipContracts();
+        setModalVisible('reset-modal', false);
+        switchTab('buy');
+        showToast('Прогресс сброшен', '', 'info');
+        return;
+      }
+
+      if (action === 'next-day') { nextDay(); return; }
+      if (action === 'select-supplier') { state.activeSupplier = el.dataset.supplier; generateFeed(state.activeSupplier); renderBuyTab(); return; }
+      if (action === 'refresh-feed') {
+        if (state.balance < 200) return showToast('Нужно 200 ₽', '', 'warn');
+        state.balance -= 200;
+        generateFeed(state.activeSupplier);
+        renderHeader();
+        renderBuyTab();
+        return;
+      }
+      if (action === 'feed-info') {
+        const lot = state.supplierFeed.find(x => x.feedId === Number(el.dataset.feedId));
+        if (lot) openInfoModal(null, {
+          title: `${CATEGORIES[lot.cat].icon} ${lot.name} (Лот закупки)`,
+          lead: `Рыночный ориентир: ${fmtRub(lot.marketVal)}. Доставка: ${lot.deliverySec > 0 ? `карго ~${lot.deliverySec} сек` : 'мгновенно'}.`,
+          econ: `Реплика: ${fmtRub(lot.fakePrice)} (максимальная маржа). Оригинал: ${fmtRub(lot.origPrice)} (чистый траст).`,
+          risk: lot.deliverySec > 0 ? 'Возможны задержки на границе.' : 'Минимальный риск логистики.',
+          tip: lot.grail ? 'Редкий грааль — можно поставить на Стену Граалей (+6%).' : 'Сравнивай закуп с текущим сезоном.'
+        });
+        return;
+      }
+      if (action === 'buy-item') { buyItem(Number(el.dataset.feedId), el.dataset.mode); return; }
+      if (action === 'open-box') { openMysteryBox(el.dataset.box); return; }
+      if (action === 'close-box') { setModalVisible('box-modal', false); return; }
+
+      if (action === 'item-info') {
+        const id = Number(el.dataset.itemId);
+        const it = state.storage.find(x => x.id === id) || state.showroomItems.find(x => x.id === id);
+        if (it) openInfoModal(null, {
+          title: `${CATEGORIES[it.cat].icon} ${it.name}`,
+          lead: `Категория: ${CATEGORIES[it.cat].name}. Статус: ${it.status === 'orig' ? 'Оригинал' : 'Реплика'}, состояние ${it.condition}/10.`,
+          econ: `Себестоимость: ${fmtRub(it.buyPrice)}. Рынок: ${fmtRub(it.marketVal)}.`,
+          risk: it.status === 'orig' ? 'Низкий риск палева.' : 'Повышенное внимание на встречах и при обмане в чате.',
+          tip: it.cleaned ? 'Готово к продаже.' : 'Химчистка и фото поднимут цену на +15%.'
+        });
+        return;
+      }
+      if (action === 'clean-item') { cleanItem(Number(el.dataset.itemId)); return; }
+      if (action === 'to-showroom') { moveToShowroom(Number(el.dataset.itemId)); return; }
+      if (action === 'list-item') { listItem(Number(el.dataset.itemId)); return; }
+      if (action === 'go-chats') { switchTab('chats'); return; }
+
+      if (action === 'loc-info') {
+        const loc = LOCATIONS.find(x => x.id === el.dataset.locId);
+        if (loc) openInfoModal(null, { title: `${loc.icon} ${loc.name}`, lead: loc.desc, econ: `Слотов: ${loc.slots}. Цена: ${loc.cost ? fmtRub(loc.cost) : 'Бесплатно'}.`, risk: 'Контролируй оборот.', tip: 'Шоурум открывает конструктор интерьера.' });
+        return;
+      }
+      if (action === 'select-loc') { buyOrSelectLocation(el.dataset.locId); return; }
+
+      if (action === 'upgrade-info') {
+        const up = SHOWROOM_UPGRADES.find(x => x.id === el.dataset.upgradeId);
+        if (up) openInfoModal(null, { title: `${up.icon} ${up.name}`, lead: up.desc, econ: `Стоимость: ${fmtRub(up.cost)}.`, risk: 'Невозвратное вложение.', tip: 'Комбинируй с граалями на витрине.' });
+        return;
+      }
+      if (action === 'buy-upgrade') { buyShowroomUpgrade(el.dataset.upgradeId); return; }
+
+      if (action === 'open-chat') { state.activeChatId = Number(el.dataset.chatId); renderChatsTab(); return; }
+      if (action === 'clear-chats') { state.chats = state.chats.filter(c => !c.closed); saveState(); renderChatsTab(); return; }
+      if (action === 'chat-reply') { handleChatReply(Number(el.dataset.chatId), el.dataset.mode); return; }
+      if (action === 'send-free') {
+        const inp = document.getElementById('free-msg-input');
+        const txt = inp ? inp.value.trim() : '';
+        if (!txt) return;
+        inp.value = '';
+        handleChatReply(Number(el.dataset.chatId), txt);
+        return;
+      }
+      if (action === 'meet-person') { meetInPerson(Number(el.dataset.chatId)); return; }
+      if (action === 'open-delivery') { openDeliveryModal(Number(el.dataset.chatId)); return; }
+      if (action === 'close-delivery') { setModalVisible('delivery-modal', false); return; }
+      if (action === 'send-delivery') { sendDelivery(el.dataset.service); return; }
+      if (action === 'close-dispute') { setModalVisible('dispute-modal', false); return; }
+      if (action === 'dispute-choice') { resolveDispute(el.dataset.choice); return; }
+
+      if (action === 'staff-info') {
+        const st = STAFF_LIST.find(x => x.id === el.dataset.staffId);
+        if (st) openInfoModal(null, { title: `${st.icon} ${st.name}`, lead: st.desc, econ: `Стоимость: ${fmtRub(st.cost)}.`, risk: 'Не заменяет контроль Палева.', tip: 'Окупается на длинных сессиях.' });
+        return;
+      }
+      if (action === 'hire-staff') { hireStaff(el.dataset.staffId); return; }
+      if (action === 'buy-acc') { buyAccountSlot(); return; }
+      if (action === 'warm-acc') { warmUpAccount(); return; }
+
+      if (action === 'vip-info') {
+        const c = state.vipContracts.find(x => x.id === Number(el.dataset.vipId));
+        if (c) openInfoModal(null, { title: `👑 ${c.client}`, lead: `Нужна категория «${CATEGORIES[c.cat].name}».`, econ: 'Выплата x1.8 от рыночной оценки.', risk: 'Вещь списывается со склада.', tip: 'Отдавай позиции без активных офферов.' });
+        return;
+      }
+      if (action === 'fulfill-vip') { fulfillVip(Number(el.dataset.vipId)); return; }
+      if (action === 'refresh-vip') {
+        if (state.balance < 1000) return showToast('Нужно 1 000 ₽', '', 'warn');
+        state.balance -= 1000;
+        generateVipContracts();
+        renderHeader();
+        renderTeamTab();
+        return;
+      }
+      if (action === 'export-save') { exportSave(); return; }
+      if (action === 'import-save') { importSave(); return; }
+    });
+
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' && event.target && event.target.id === 'free-msg-input') {
+        const chat = state.chats.find(c => c.id === state.activeChatId);
+        if (chat && !chat.closed) {
+          const txt = event.target.value.trim();
+          if (txt) {
+            event.target.value = '';
+            handleChatReply(chat.id, txt);
+          }
+        }
+      }
+    });
+
+    window.addEventListener('DOMContentLoaded', () => {
+      if (!Array.isArray(state.supplierFeed) || state.supplierFeed.length === 0) {
+        generateFeed(state.activeSupplier || 'market');
+      }
+      if (!Array.isArray(state.vipContracts) || state.vipContracts.length === 0) {
+        generateVipContracts();
+      }
+      switchTab(state.activeTab || 'buy');
+      openOnboarding(false);
+      setInterval(gameTick, 1000);
+    });
+  </script>
+</body>
+</html>
